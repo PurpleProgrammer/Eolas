@@ -39,7 +39,7 @@ class Updater {
                 c.setConnectTimeout(8000); c.setReadTimeout(10000);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
                 c.setRequestProperty("User-Agent", "Eolas");
-                if (c.getResponseCode() == 404) { msg(a, silent, "Noch keine Version auf GitHub veröffentlicht"); return; }
+                if (c.getResponseCode() == 404) { msg(a, silent, a.getString(R.string.upd_none_yet)); return; }
                 JSONObject j = new JSONObject(read(c.getInputStream()));
                 final String tag = j.getString("tag_name");
                 final String notes = j.optString("body", "");
@@ -49,12 +49,12 @@ class Updater {
                     String n = as.getJSONObject(i).getString("name");
                     if (n.endsWith(".apk")) { url = as.getJSONObject(i).getString("browser_download_url"); break; }
                 }
-                if (url == null) { msg(a, silent, "Release " + tag + " enthält keine APK"); return; }
-                if (codeOf(tag) <= currentCode(a)) { msg(a, silent, "Eolas " + currentName(a) + " ist aktuell"); return; }
+                if (url == null) { msg(a, silent, a.getString(R.string.upd_no_apk, tag)); return; }
+                if (codeOf(tag) <= currentCode(a)) { msg(a, silent, a.getString(R.string.upd_current, currentName(a))); return; }
                 final String apk = url;
                 a.runOnUiThread(new Runnable() { public void run() { offer(a, tag, notes, apk); } });
             } catch (Exception e) {
-                msg(a, silent, "Update-Suche fehlgeschlagen: " + e.getMessage());
+                msg(a, silent, a.getString(R.string.upd_check_failed, String.valueOf(e.getMessage())));
             }
         } }).start();
     }
@@ -74,17 +74,17 @@ class Updater {
 
     static void offer(final Activity a, String tag, String notes, final String url) {
         new AlertDialog.Builder(a)
-            .setTitle("Update auf " + tag + " verfügbar")
-            .setMessage("Installiert: " + currentName(a) + (notes.length() > 0 ? "\n\n" + notes : ""))
-            .setNegativeButton("Später", null)
-            .setPositiveButton("Jetzt aktualisieren", new DialogInterface.OnClickListener() {
+            .setTitle(a.getString(R.string.upd_title, tag))
+            .setMessage(a.getString(R.string.upd_installed, currentName(a)) + (notes.length() > 0 ? "\n\n" + notes : ""))
+            .setNegativeButton(R.string.later, null)
+            .setPositiveButton(R.string.upd_now, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { download(a, url); }
             }).show();
     }
 
     static void download(final Activity a, final String url) {
         final ProgressDialog pd = new ProgressDialog(a);
-        pd.setTitle("Update wird geladen");
+        pd.setTitle(a.getString(R.string.upd_downloading));
         pd.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
         pd.setCancelable(false);
         pd.show();
@@ -108,15 +108,15 @@ class Updater {
                         a.runOnUiThread(new Runnable() { public void run() { pd.setMax(len > 0 ? len : 1); pd.setProgress(len > 0 ? dd : 0); } });
                     }
                 } finally { o.close(); in.close(); }
-                if (apk.length() < 100000) throw new IOException("Datei zu klein");
+                if (apk.length() < 100000) throw new IOException(a.getString(R.string.upd_too_small));
                 FileInputStream f = new FileInputStream(apk);
                 int b0 = f.read(), b1 = f.read(); f.close();
-                if (b0 != 'P' || b1 != 'K') throw new IOException("keine gültige APK");
+                if (b0 != 'P' || b1 != 'K') throw new IOException(a.getString(R.string.upd_bad_apk));
             } catch (Exception e) { err = e.getMessage(); }
             final String er = err;
             a.runOnUiThread(new Runnable() { public void run() {
                 pd.dismiss();
-                if (er != null) Toast.makeText(a, "Download fehlgeschlagen: " + er, Toast.LENGTH_LONG).show();
+                if (er != null) Toast.makeText(a, a.getString(R.string.upd_dl_failed, er), Toast.LENGTH_LONG).show();
                 else install(a, apk);
             } });
         } }).start();
@@ -141,12 +141,12 @@ class Updater {
     static void install(Activity a, File apk) {
         if (!canInstall(a)) {
             pending = apk;
-            Toast.makeText(a, "Bitte «Installation erlauben» für Eolas einschalten und zurückgehen – das Update startet dann von selbst", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, R.string.upd_allow, Toast.LENGTH_LONG).show();
             Intent s = new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + a.getPackageName()));
             a.startActivity(s);
             return;
         }
-        Toast.makeText(a, "Installation wird gestartet …", Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, R.string.upd_starting, Toast.LENGTH_SHORT).show();
         Uri u = new Uri.Builder().scheme("content").authority(ShareProvider.AUTH).appendPath("_update").appendPath(apk.getName()).build();
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(u, "application/vnd.android.package-archive");

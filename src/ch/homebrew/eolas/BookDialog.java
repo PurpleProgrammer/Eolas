@@ -25,22 +25,22 @@ class BookDialog {
         box.setOrientation(LinearLayout.VERTICAL);
         int p = Util.dp(a, 20);
         box.setPadding(p, p / 2, p, 0);
-        final EditText title = field(a, box, "Titel", b.title);
-        final EditText author = field(a, box, "Autor", b.author);
-        final EditText lang = field(a, box, "Sprache (Tesseract-Code: eng, deu, fra, ita, spa)", b.language);
-        final EditText isbn = field(a, box, "ISBN (13 Ziffern, optional)", b.isbn);
+        final EditText title = field(a, box, a.getString(R.string.lbl_title), b.title);
+        final EditText author = field(a, box, a.getString(R.string.lbl_author), b.author);
+        final EditText lang = field(a, box, a.getString(R.string.lbl_lang), b.language);
+        final EditText isbn = field(a, box, a.getString(R.string.lbl_isbn), b.isbn);
         isbn.setInputType(InputType.TYPE_CLASS_NUMBER);
-        Button search = Util.button(a, "Titel zur ISBN online suchen", 0xFF455A64);
+        Button search = Util.button(a, a.getString(R.string.btn_isbn_lookup), 0xFF455A64);
         box.addView(search, Util.lp(a, -1, -2, 6));
         search.setOnClickListener(new android.view.View.OnClickListener() {
             public void onClick(android.view.View v) {
                 final String n = isbn.getText().toString().trim();
-                if (n.length() < 10) { Toast.makeText(a, "ISBN eingeben", Toast.LENGTH_SHORT).show(); return; }
-                Toast.makeText(a, "Suche …", Toast.LENGTH_SHORT).show();
+                if (n.length() < 10) { Toast.makeText(a, R.string.enter_isbn, Toast.LENGTH_SHORT).show(); return; }
+                Toast.makeText(a, R.string.searching, Toast.LENGTH_SHORT).show();
                 new Thread(new Runnable() { public void run() {
                     final Isbn.Meta m = Isbn.lookup(n);
                     a.runOnUiThread(new Runnable() { public void run() {
-                        if (m.title.length() == 0) { Toast.makeText(a, "Nichts gefunden (offline?)", Toast.LENGTH_LONG).show(); return; }
+                        if (m.title.length() == 0) { Toast.makeText(a, R.string.nothing_found, Toast.LENGTH_LONG).show(); return; }
                         title.setText(m.title); author.setText(m.author);
                         if (m.language.length() > 0) lang.setText(m.language);
                         b.coverUrl = m.coverUrl;
@@ -51,18 +51,18 @@ class BookDialog {
         ScrollView sv = new ScrollView(a);
         sv.addView(box);
         new AlertDialog.Builder(a)
-            .setTitle(isNew ? "Neues Buch" : "Buchdaten")
+            .setTitle(isNew ? R.string.dlg_new_book : R.string.dlg_book_data)
             .setView(sv)
-            .setNegativeButton("Abbrechen", new DialogInterface.OnClickListener() {
+            .setNegativeButton(R.string.cancel, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { if (isNew) Util.deleteTree(b.dir); }
             })
             .setOnCancelListener(new DialogInterface.OnCancelListener() {
                 public void onCancel(DialogInterface d) { if (isNew) Util.deleteTree(b.dir); }
             })
-            .setPositiveButton(isNew ? "Weiter" : "Speichern", new DialogInterface.OnClickListener() {
+            .setPositiveButton(isNew ? R.string.next : R.string.save, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     b.title = title.getText().toString().trim();
-                    if (b.title.length() == 0) b.title = "Unbenannt";
+                    if (b.title.length() == 0) b.title = a.getString(R.string.untitled);
                     b.author = author.getText().toString().trim();
                     b.language = lang.getText().toString().trim().length() > 0 ? lang.getText().toString().trim() : "eng";
                     b.isbn = isbn.getText().toString().trim();

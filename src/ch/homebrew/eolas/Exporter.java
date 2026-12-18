@@ -10,6 +10,7 @@ import org.json.*;
 class Exporter {
     interface Progress { void step(int done, int total); }
 
+    static String zipNameFmt = "%1$s - Part %2$d of %3$d.zip";
     static final int MAX_PAGES = 80;
     static final long MAX_BYTES = 180L * 1024 * 1024;
 
@@ -35,7 +36,7 @@ class Exporter {
         List<File> files = new ArrayList<File>();
         String base = Book.safe(b.title);
         for (int k = 0; k < parts.size(); k++) {
-            File zf = new File(out, String.format(Locale.US, "%s - Teil %d von %d.zip", base, k + 1, parts.size()));
+            File zf = new File(out, String.format(Locale.US, zipNameFmt, base, k + 1, parts.size()));
             ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(zf)));
             z.setLevel(0); // JPEGs lassen sich nicht weiter komprimieren
             try {

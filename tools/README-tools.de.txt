@@ -1,4 +1,4 @@
-BUCH2EPUB - Buchfotos (Ordner oder Zip-Teile der Buch-Scanner-App) in ein EPUB umwandeln
+BUCH2EPUB - Buchfotos (Ordner oder Zip-Teile der Eolas-App) in ein EPUB umwandeln
 =======================================================
 
 EINMALIG INSTALLIEREN (PowerShell, jede Zeile einzeln ausfuehren)
@@ -15,14 +15,14 @@ BENUTZEN
    - Querformat-Foto = Doppelseite (wird geteilt), Hochformat = Einzelseite.
    - Reihenfolge = Dateinamen alphabetisch (Handyfotos sind meist schon richtig sortiert).
    - Foto des Umschlags: Datei in "cover.jpg" umbenennen.
-   Zip-Pakete der Buch-Scanner-App: alle Teile in einen Ordner legen und diesen Ordner
+   Zip-Pakete der Eolas-App: alle Teile in einen Ordner legen und diesen Ordner
    (oder die Zip-Dateien) auf die Bat-Datei ziehen. Titel, Autor, Sprache, Cover,
    Reihenfolge und Seitentypen kommen dann aus der manifest.json, Eingaben koennen leer bleiben.
-2. Den Ordner auf "Buch-umwandeln.bat" ziehen. Titel, Autor und Sprache eingeben.
+2. Den Ordner auf "Buch-umwandeln.de.bat" ziehen (deutsche Meldungen; die englische Fassung heisst Convert-book.bat). Titel, Autor und Sprache eingeben.
 3. Neben dem Ordner entstehen "<Titel>.epub" und "<Titel> - Pruefbericht.txt".
 
 Alternativ in PowerShell:
-  py -3 buch2epub.py "D:\Buecher\MeinBuch" --titel "Titel" --autor "Name" --sprache eng
+  py -3 buch2epub.py "D:\Buecher\MeinBuch" --titel "Titel" --autor "Name" --sprache eng --ui de
 Schon entzerrte Scans (z. B. aus vFlat) mit dem Zusatz --sauber verarbeiten.
 Ist das erste Foto der Umschlag, ohne Umbenennen: --cover-erstes
 
@@ -34,7 +34,7 @@ WAS DAS SKRIPT KANN / NICHT KANN
 - Kann: Licht und Schatten ausgleichen, Schraeglage und Buchwoelbung gerade ziehen,
   Text erkennen, Kopfzeilen/Seitenzahlen/Silbentrennung entfernen, Absaetze und Kapitel
   (zentrierte GROSSBUCHSTABEN-Zeilen) erkennen, Umschlag zuschneiden, EPUB bauen.
-- Illustrationen: Seiten mit Typ "Illustration" (Buch-Scanner-App) werden als Bild eingebettet,
+- Illustrationen: Seiten mit Typ "Illustration" (Eolas-App) werden als Bild eingebettet,
   Seiten mit Typ "Leer" uebersprungen.
 - Kann noch nicht: Kursivschrift erkennen,
   Fussnoten, Tabellen und Spalten. Seiten mit wenig Text meldet der Pruefbericht.
