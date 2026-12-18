@@ -160,9 +160,94 @@ def split_spread(g):
     return left, right
 
 
+def drop_border_ink(ink, margin=0.01):
+    """Tinte, die den Bildrand beruehrt (Finger, Falzschatten, Tischkante), entfernen.
+    Die Finger liegen beim Scannen immer auf dem leeren Rand, nie auf dem Bild."""
+    H, W = ink.shape
+    joined = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    num, lab, st, _ = cv2.connectedComponentsWithStats(joined)
+    mx, my = int(margin * W) + 1, int(margin * H) + 1
+    bad = [c for c in range(1, num) if st[c, 0] <= mx or st[c, 1] <= my
+           or st[c, 0] + st[c, 2] >= W - mx or st[c, 1] + st[c, 3] >= H - my]
+    if bad:
+        ink = ink.copy(); ink[np.isin(lab, bad)] = 0
+    return ink
+
+
+def tight_crop(rgb):
+    """Illustrationsseite eng auf die Zeichnung zuschneiden: Tisch, Buchrand, Falz und Finger fallen weg
+    (die Finger liegen beim Scannen immer auf dem leeren Rand, nie auf dem Bild)."""
+    a = np.array(rgb)
+    s = 1000.0 / max(a.shape[:2])
+    sm = cv2.resize(a, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    H, W = sm.shape[:2]
+    g = cv2.cvtColor(sm, cv2.COLOR_RGB2GRAY)
+    bg = cv2.medianBlur(g, 31)
+    hsv = cv2.cvtColor(sm, cv2.COLOR_RGB2HSV)
+    skin = ((hsv[..., 0] < 25) | (hsv[..., 0] > 172)) & (hsv[..., 1] > 70) & (hsv[..., 2] > 60)   # Haut und Holz
+    skin = cv2.dilate(skin.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    paper_v = np.percentile(bg, 90)
+    ink = ((g.astype(int) < bg.astype(int) - 35) & ~skin & (bg > 0.45 * paper_v)).astype(np.uint8)
+    d = max(5, int(0.02 * max(H, W)))
+    blob = cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d)))
+    num, lab, st, _ = cv2.connectedComponentsWithStats(blob)
+    mx, my = int(0.03 * W), int(0.03 * H)
+    cand = []
+    for c in range(1, num):
+        x, y, w, h, _a = st[c]
+        if x <= mx or y <= my or x + w >= W - mx or y + h >= H - my:
+            continue                              # Finger, Tisch, Buchrand
+        if max(w, h) > 10 * max(1, min(w, h)):
+            continue                              # Seitenkante, Falz
+        n = int(ink[lab == c].sum())
+        cand.append((n, x, y, w, h))
+    if not cand:
+        return rgb
+    best = max(cand)
+    x0, y0, x1, y1 = best[1], best[2], best[1] + best[3], best[2] + best[4]
+    gap = 0.06 * max(H, W)                       # nur Teile, die nahe bei der Hauptzeichnung liegen (Beschriftungen)
+    rest = [c for c in cand if c is not best and c[0] >= 0.03 * best[0]]
+    grew = True
+    while grew:
+        grew = False
+        for c in list(rest):
+            n, x, y, w, h = c
+            if x < x1 + gap and x + w > x0 - gap and y < y1 + gap and y + h > y0 - gap:
+                x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x + w), max(y1, y + h)
+                rest.remove(c); grew = True
+    m = 0.03 * max(x1 - x0, y1 - y0)
+    x0, y0 = max(0, int(x0 - m)), max(0, int(y0 - m))
+    x1, y1 = min(W, int(x1 + m)), min(H, int(y1 + m))
+    # Ragt am Rand noch eine Fingerkuppe hinein: diesen Rand einziehen (je Seite hoechstens ein Viertel)
+    lim = dict(l=x0 + (x1 - x0) // 4, r=x1 - (x1 - x0) // 4, t=y0 + (y1 - y0) // 4, b=y1 - (y1 - y0) // 4)
+    for _ in range(200):
+        if x1 - x0 < 20 or y1 - y0 < 20:
+            break
+        sx, sy = max(2, (x1 - x0) // 50), max(2, (y1 - y0) // 50)
+        strips = {'l': (slice(y0, y1), slice(x0, x0 + sx)), 'r': (slice(y0, y1), slice(x1 - sx, x1)),
+                  't': (slice(y0, y0 + sy), slice(x0, x1)), 'b': (slice(y1 - sy, y1), slice(x0, x1))}
+        # nur einziehen, wo Haut ist und keine Zeichnung (Inhalt wird nie abgeschnitten)
+        edges = {k: skin[v].mean() for k, v in strips.items() if ink[v].mean() < 0.004}
+        edges = {k: v for k, v in edges.items() if v >= 0.15 and
+                 {'l': x0 < lim['l'], 'r': x1 > lim['r'], 't': y0 < lim['t'], 'b': y1 > lim['b']}[k]}
+        if not edges:
+            break
+        side = max(edges, key=edges.get)
+        if side == 'l': x0 += sx
+        elif side == 'r': x1 -= sx
+        elif side == 't': y0 += sy
+        else: y1 -= sy
+    box = (int(x0 / s), int(y0 / s), int(x1 / s), int(y1 / s))
+    return rgb.crop(box)
+
+
 def illustration_bytes(path):
     import io
     im = load_rgb(path)
+    try:
+        im = tight_crop(im)
+    except Exception as e:
+        log(tr('   Hinweis: Zuschneiden der Illustration fehlgeschlagen:', '   Note: cropping the illustration failed:'), os.path.basename(path), '-', e)
     im.thumbnail((1600, 2000), Image.LANCZOS)
     buf = io.BytesIO(); im.save(buf, 'JPEG', quality=86)
     return buf.getvalue()
@@ -221,24 +306,240 @@ def ocr_lines(img, tess, lang, tmp):
     subprocess.run([tess, png, base, '-l', lang, '--psm', '4', 'tsv'], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
     rows = list(csv.DictReader(open(base + '.tsv', encoding='utf8'), delimiter='\t', quoting=csv.QUOTE_NONE))
+    rows = [r for r in rows if r['level'] == '5' and r['text'].strip()]
+    mark_italic(img, rows)
     groups = {}
     for r in rows:
-        if r['level'] != '5' or not r['text'].strip():
-            continue
         groups.setdefault((r['block_num'], r['par_num'], r['line_num']), []).append(r)
     out = []
     for ws in groups.values():
         ws.sort(key=lambda r: int(r['left']))
+        smooth_italic(ws)
         out.append(dict(
-            text=' '.join(w['text'] for w in ws),
+            text=italic_text(ws),
             left=min(int(w['left']) for w in ws),
             right=max(int(w['left']) + int(w['width']) for w in ws),
             top=min(int(w['top']) for w in ws),
             bottom=max(int(w['top']) + int(w['height']) for w in ws),
             h=statistics.median(int(w['height']) for w in ws),
-            conf=sum(float(w['conf']) for w in ws) / len(ws)))
+            conf=sum(float(w['conf']) for w in ws) / len(ws),
+            words=[(int(w['left']), int(w['top']), int(w['width']), int(w['height']), float(w['conf'])) for w in ws]))
     out.sort(key=lambda l: l['top'])
     return out
+
+
+# ---------------------------------------------------------------- Kursivschrift
+# Tesseract (LSTM) meldet keine Schriftlage. Darum wird die Neigung jedes Worts selbst gemessen:
+# die Tintenpixel werden schrittweise geschert, die Scherung mit den schaerfsten senkrechten
+# Strichen ist die Neigung. Normale Schrift steht bei etwa 0 Grad, Kursivschrift bei 12-20 Grad.
+# Kursive Woerter werden im Text zwischen IT0 und IT1 gesetzt und im EPUB zu <i>.
+IT0, IT1 = '\ue000', '\ue001'
+
+
+def word_slant(img, x, y, w, h):
+    """Neigung eines Worts in Grad (positiv = nach rechts geneigt) und Punktzahl je Winkel."""
+    crop = img[max(0, y):y + h, max(0, x):x + w]
+    ys, xs = np.nonzero(crop < 140)
+    if len(xs) < 30 or h < 6:
+        return None, None
+    sc = {}
+    for a in range(-10, 31, 2):
+        xp = np.round(xs + (ys - h) * np.tan(np.radians(a))).astype(int)
+        c = np.bincount(xp - xp.min()).astype(np.float64)
+        sc[a] = float((c * c).sum())
+    return max(sc, key=sc.get), sc
+
+
+def mark_italic(img, rows):
+    """Setzt r['it'] (Kandidat kursiv) und r['itq'] (Deutlichkeit) fuer jedes Wort einer Seite."""
+    meas = []
+    for r in rows:
+        a, sc = word_slant(img, int(r['left']), int(r['top']), int(r['width']), int(r['height']))
+        meas.append((a, sc))
+    upright = [a for a, _ in meas if a is not None and -8 <= a <= 8]
+    base = 2 * int(round(statistics.median(upright) / 2)) if len(upright) >= 5 else 0     # Schraeglage der Aufnahme
+    for r, (a, sc) in zip(rows, meas):
+        r['it'] = a is not None and 9 <= a - base <= 24
+        r['itq'] = sc[a] / max(1.0, sc[base]) if r['it'] else 1.0
+
+
+def smooth_italic(ws):
+    """Kursiv pro Zeile glaetten: ueberwiegend kursive Zeile ganz kursiv, Einzeltreffer nur wenn deutlich."""
+    letters = lambda w: sum(c.isalpha() for c in w['text'])
+    alpha = [c for w in ws for c in w['text'] if c.isalpha()]
+    if len(alpha) >= 3 and sum(c.isupper() for c in alpha) / len(alpha) > 0.9:
+        for w in ws:
+            w['it'] = False          # Grossbuchstaben (Kopfzeilen, Titel) nie kursiv
+        return
+    tot = sum(letters(w) for w in ws) or 1
+    frac = sum(letters(w) for w in ws if w['it']) / tot
+    if frac >= 0.6:
+        for w in ws:
+            w['it'] = True
+        return
+    i = 0
+    while i < len(ws):
+        if not ws[i]['it']:
+            i += 1; continue
+        j = i
+        while j < len(ws) and ws[j]['it']:
+            j += 1
+        run = ws[i:j]
+        ok = (len(run) >= 2 and statistics.mean(w['itq'] for w in run) >= 1.15) or \
+             (len(run) == 1 and run[0]['itq'] >= 1.35 and letters(run[0]) >= 4)
+        if not ok:
+            for w in run:
+                w['it'] = False
+        i = j
+
+
+def italic_text(ws):
+    out = []
+    for k, w in enumerate(ws):
+        t = w['text']
+        if w['it'] and (k == 0 or not ws[k - 1]['it']):
+            t = IT0 + t
+        if w['it'] and (k == len(ws) - 1 or not ws[k + 1]['it']):
+            t = t + IT1
+        out.append(t)
+    return ' '.join(out)
+
+
+def plain(t):
+    return t.replace(IT0, '').replace(IT1, '')
+
+
+def tidy_marks(t):
+    """Kursiv-Marken aufraeumen: leere Spannen weg, aneinanderstossende zusammenlegen, Satzzeichen ausserhalb lassen."""
+    t = re.sub(IT1 + r'(\s*)' + IT0, r'\1', t)
+    t = re.sub(IT0 + r'(\s*)' + IT1, r'\1', t)
+    t = re.sub(IT0 + r'(\s+)', r'\1' + IT0, t)
+    t = re.sub(r'(\s+)' + IT1, IT1 + r'\1', t)
+    out, inside = [], False                     # Gleichgewicht sicherstellen
+    for c in t:
+        if c == IT0:
+            if inside:
+                continue
+            inside = True
+        elif c == IT1:
+            if not inside:
+                continue
+            inside = False
+        out.append(c)
+    if inside:
+        out.append(IT1)
+    return ''.join(out)
+
+
+def with_marks(fn, t):
+    """Textfunktion (z. B. tidy) auf den Text ohne Kursiv-Marken anwenden und die Marken danach wortweise wieder setzen."""
+    if IT0 not in t:
+        return fn(t)
+    toks, flags, inside = [], [], False
+    for tok in t.split():
+        f_open = IT0 in tok
+        if f_open:
+            inside = True
+        flags.append(inside)
+        if IT1 in tok:
+            inside = False
+        toks.append(plain(tok))
+    new = fn(' '.join(toks))
+    ntoks = new.split()
+    key = lambda s: re.sub(r'\W', '', s.lower())
+    nflags = [None] * len(ntoks)
+    sm = difflib.SequenceMatcher(None, [key(x) for x in toks], [key(x) for x in ntoks], autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        for j in range(j1, j2):
+            if tag == 'equal':
+                nflags[j] = flags[i1 + j - j1]
+            elif i2 > i1:
+                nflags[j] = all(flags[i1:i2]) if (j - j1) else flags[i1]
+    for j in range(len(ntoks)):                 # eingefuegte Woerter erben vom Nachbarn
+        if nflags[j] is None:
+            nflags[j] = nflags[j - 1] if j and nflags[j - 1] is not None else False
+    out = []
+    for j, tok in enumerate(ntoks):
+        if nflags[j] and (j == 0 or not nflags[j - 1]):
+            tok = IT0 + tok
+        if nflags[j] and (j == len(ntoks) - 1 or not nflags[j + 1]):
+            tok = tok + IT1
+        out.append(tok)
+    return tidy_marks(' '.join(out))
+
+
+def html_inline(t):
+    """Text mit Kursiv-Marken -> XHTML."""
+    t = tidy_marks(t)
+    return html.escape(t, quote=False).replace(IT0, '<i>').replace(IT1, '</i>')
+
+
+# ---------------------------------------------------------------- Illustrationen auf Textseiten
+def find_figures(img, lines):
+    """Zeichnungen und Schmuckzeichen auf einer Textseite finden.
+    Liefert Liste dict(kind='img'|'orn', top, bottom, data=JPEG) und entfernt OCR-Zeilen, die in einer Zeichnung liegen."""
+    import io
+    H, W = img.shape
+    mh = statistics.median([l['h'] for l in lines]) if lines else max(12, H // 60)
+    ink = drop_border_ink((img < 150).astype(np.uint8))      # Finger und Schatten am Rand nie ins Bild
+    for l in lines:                              # sicher erkannter Text ist keine Zeichnung
+        for x, y, w, h, conf in l.get('words', []):
+            if conf >= 70:
+                ink[max(0, y - 3):y + h + 3, max(0, x - 3):x + w + 3] = 0
+    k = max(3, int(mh * 0.8))
+    blob = cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    num, lab, st, _ = cv2.connectedComponentsWithStats(blob)
+    text_l = min((l['left'] for l in lines), default=int(.1 * W))
+    text_r = max((l['right'] for l in lines), default=int(.9 * W))
+    tcx = (text_l + text_r) / 2
+    figs = []
+    for c in range(1, num):
+        x, y, w, h, _a = st[c]
+        dens = ink[y:y + h, x:x + w].mean()
+        if x <= 0.015 * W or y <= 0.015 * H or x + w >= 0.985 * W or y + h >= 0.985 * H:
+            continue                             # Seitenrand, Falzschatten, Finger
+        if dens < 0.01 or not (0.12 < w / max(h, 1) < 8):
+            continue
+        big = h >= 3 * mh and w >= 3 * mh and w * h >= 0.008 * W * H
+        orn = (not big and 0.7 * mh <= h <= 3 * mh and 0.7 * mh <= w <= 1.8 * h and abs(x + w / 2 - tcx) < 0.06 * W
+               and 0.12 * H < y and y + h < 0.86 * H)
+        if not (big or orn):
+            continue
+        sub = ink[y:y + h, x:x + w]
+        solid = cv2.morphologyEx(sub, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).sum() / max(1, int(sub.sum()))
+        if solid < 0.08:
+            continue                             # nur Bildrauschen im Schatten, keine Striche
+        if big:
+            if (y + h > 0.88 * H and y > 0.7 * H) or (y < 0.15 * H and y + h < 0.3 * H):
+                continue                         # Kopf- und Fussbereich: Lesezeichen, Finger, Schlussvignette, Kopfzeile
+            sub = ink[y:y + h, x:x + w].copy()   # schwach erkannter Text ist kein Bild
+            tot = max(1, int(sub.sum()))
+            for l in lines:
+                letters = sum(c.isalpha() for c in l['text'])
+                if letters >= 4 and letters >= 0.6 * len(l['text'].replace(' ', '')):
+                    sub[max(0, l['top'] - y):max(0, l['bottom'] - y), max(0, l['left'] - x):max(0, l['right'] - x)] = 0
+            if sub.sum() < 0.75 * tot:
+                continue
+        if orn:                                  # Schmuckzeichen zwischen Absaetzen: frei ueber und unter sich
+            near = [l for l in lines if l['bottom'] > y - 0.8 * mh and l['top'] < y + h + 0.8 * mh
+                    and l['conf'] >= 60 and sum(c.isalpha() for c in l['text']) >= 3]
+            if any(not (l['right'] < x or l['left'] > x + w) for l in near) or not lines:
+                continue
+        m = int(mh * (0.6 if big else 0.3))
+        x0, y0, x1, y1 = max(0, x - m), max(0, y - m), min(W, x + w + m), min(H, y + h + m)
+        crop = cv2.fastNlMeansDenoising(np.ascontiguousarray(img[y0:y1, x0:x1]), None, 15, 7, 21).astype(np.float32)
+        lo, white = np.percentile(crop, 1), np.percentile(crop, 55) - 12      # Papiergrund rein weiss, Striche dunkel
+        crop = np.clip((crop - lo) * 255.0 / max(1.0, white - lo), 0, 255).astype(np.uint8)
+        im = Image.fromarray(crop)
+        im.thumbnail((1400, 1800), Image.LANCZOS)
+        buf = io.BytesIO(); im.save(buf, 'JPEG', quality=88)
+        figs.append(dict(kind='img' if big else 'orn', top=y0, bottom=y1, left=x0, right=x1, data=buf.getvalue()))
+    for f in figs:
+        if f['kind'] == 'img':                   # Text, den Tesseract in der Zeichnung "gelesen" hat, verwerfen
+            lines[:] = [l for l in lines if not (l['top'] >= f['top'] - mh * 0.5 and l['bottom'] <= f['bottom'] + mh * 0.5
+                                                 and l['left'] >= f['left'] - mh and l['right'] <= f['right'] + mh)]
+    figs.sort(key=lambda f: f['top'])
+    return figs
 
 
 # ---------------------------------------------------------------- Textaufbau
@@ -355,28 +656,41 @@ def title_case(t):
 def fix_quotes(t):
     t = t.replace('~', '–').replace(' — ', ' – ').replace('—', '–')
     t = re.sub(r"(\w)'(\w)", r"\1’\2", t)
-    t = re.sub(r'(^|[\s(\[–])\'(?=\S)', r'\1‘', t)
+    t = re.sub(r'(^|[\s(\[–\ue000])\'(?=\S)', r'\1‘', t)
     t = t.replace("'", '’')
-    t = re.sub(r'(^|[\s(\[–])"(?=\S)', r'\1“', t)
+    t = re.sub(r'(^|[\s(\[–\ue000])"(?=\S)', r'\1“', t)
     t = t.replace('"', '”')
     return t
 
 
 def build_blocks(pages, spell, report):
-    blocks = []     # ('h', text) | ('sub', text) | ('p', text)
+    blocks = []     # ('h', text) | ('sub', text) | ('p', text) | ('img', jpeg) | ('orn', jpeg)
     cur = None
     kept_hyphens = []
+    pending = []    # Bilder, die nach dem laufenden Absatz kommen (Absatz nicht zerreissen)
+    carry = []      # Bilder von Seiten ohne Text: kommen nach der naechsten Ueberschrift, vor den ersten Text
 
     def flush():
         nonlocal cur
         if cur:
             blocks.append(('p', cur)); cur = None
+        blocks.extend(pending); pending.clear()
+
+    def place(fig):
+        if fig['kind'] == 'orn':
+            flush(); blocks.append(('orn', fig['data']))
+        elif cur:
+            pending.append(('img', fig['data']))
+        else:
+            blocks.append(('img', fig['data']))
 
     def add(text, new):
         nonlocal cur
         if new or cur is None:
             flush(); cur = text; return
-        if cur.endswith('-') and text[:1].islower():
+        if cur.endswith(IT1) and text.startswith(IT0):       # Kursiv geht auf der naechsten Zeile weiter
+            cur = cur[:-1]; text = text[1:]
+        if cur.endswith('-') and plain(text)[:1].islower():
             head = cur[:-1]
             last = re.findall(r"[A-Za-zÄÖÜäöüß]+$", head)
             first = re.match(r"[A-Za-zÄÖÜäöüß]+", text)
@@ -397,7 +711,9 @@ def build_blocks(pages, spell, report):
             blocks.append(('img', p['image']))
             continue
         L = p['lines']
+        figs = list(p.get('figs') or [])
         if not L:
+            carry.extend(f for f in figs if f['kind'] == 'img')
             continue
         W = p['W']
         wide = [l for l in L if (l['right'] - l['left']) > 0.5 * max(x['right'] - x['left'] for x in L)]
@@ -414,6 +730,8 @@ def build_blocks(pages, spell, report):
         first_line = True
         while i < len(L):
             l = L[i]
+            while figs and figs[0]['top'] < l['top']:
+                place(figs.pop(0))
             letters = [c for c in l['text'] if c.isalpha()]
             is_head = (len(letters) >= 3 and sum(c.isupper() for c in letters) / len(letters) >= 0.9
                        and abs((l['left'] + l['right']) / 2 - cx) < 0.12 * max(bw, 1) and (l['right'] - l['left']) < 0.85 * bw)
@@ -427,24 +745,31 @@ def build_blocks(pages, spell, report):
                     else:
                         break
                 flush()
-                txt = title_case(' '.join(parts))
+                txt = title_case(plain(' '.join(parts)))
                 blocks.append(('sub' if head_done else 'h', txt))
                 head_done = True
                 i = j; first_line = False
                 continue
+            if carry:
+                for f in carry:
+                    place(f)
+                carry.clear()
             indent = (l['left'] - body_left) > 0.022 * W
             gap = (l['top'] - L[i - 1]['top']) if i > 0 else 0
             big_gap = i > 0 and gap > 1.7 * pitch
             new = indent or big_gap or (first_line and cur is None)
-            if new and cur is not None and l['text'][:1].islower():
+            if new and cur is not None and plain(l['text'])[:1].islower():
                 new = False
             add(fix_quotes(l['text']), new)
             first_line = False
             i += 1
+        for f in figs:
+            place(f)
         # Seitenende: Absatz bleibt offen (kann auf naechster Seite weitergehen)
     flush()
+    blocks.extend(('img', f['data']) for f in carry)
     report['hyphens'] = kept_hyphens
-    return blocks
+    return [(k, tidy_marks(t)) if k == 'p' else (k, t) for k, t in blocks]
 
 
 # ---------------------------------------------------------------- EPUB
@@ -470,6 +795,8 @@ p{margin:0;text-align:justify;text-indent:1.2em}
 p.first,p.sub{text-indent:0}
 div.ill{text-align:center;margin:1em 0;page-break-inside:avoid}
 div.ill img{max-width:100%;max-height:95vh}
+div.orn{text-align:center;margin:.8em 0;page-break-inside:avoid}
+div.orn img{height:1.2em;width:auto}
 p.sub{text-align:center;letter-spacing:.1em;text-transform:uppercase;font-size:.9em;margin-bottom:1.5em}
 '''
 
@@ -519,8 +846,13 @@ def write_epub(out, title, author, lang_code, chapters, cover_bytes, isbn=''):
                 body.append('<div class="ill"><img src="bild%03d.jpg" alt="Illustration"/></div>' % len(images))
                 first = True
                 continue
+            if kind == 'orn':
+                images.append(text)
+                body.append('<div class="orn"><img src="bild%03d.jpg" alt="*"/></div>' % len(images))
+                first = True
+                continue
             cls = 'sub' if kind == 'sub' else ('first' if first else '')
-            body.append('<p%s>%s</p>' % (' class="%s"' % cls if cls else '', html.escape(text, quote=False)))
+            body.append('<p%s>%s</p>' % (' class="%s"' % cls if cls else '', html_inline(text)))
             first = kind == 'sub'
         body.append('</section>')
         files.append(('kap%03d.xhtml' % i, ch['title'] or title, xhtml(ch['title'] or title, '\n'.join(body)).replace('LANG', lang_code)))
@@ -580,12 +912,12 @@ def make_report(path, pages, blocks, spell, report, checks=None):
     for p in pages:
         for l in p['lines']:
             if l['conf'] < 80 and len(l['text']) > 6:
-                lows.append('  %s: [%.0f %%] %s' % (p['name'], l['conf'], l['text'][:90]))
+                lows.append('  %s: [%.0f %%] %s' % (p['name'], l['conf'], plain(l['text'])[:90]))
     out.append(tr('Zeilen mit unsicherer Erkennung (bitte mit dem Buch vergleichen):', 'Lines with uncertain recognition (please compare with the book):'))
     out += lows[:80] or [tr('  (keine)', '  (none)')]
     out.append('')
     if spell:
-        text = ' '.join(t for k, t in blocks if k != 'img')
+        text = ' '.join(plain(t) for k, t in blocks if k not in ('img', 'orn'))
         unk = {}
         for m in re.finditer(r"[A-Za-zÄÖÜäöüß]+(?:[’'][a-z]+)?", text):
             w = m.group(0)
@@ -709,8 +1041,13 @@ def main():
                 continue
             H, W = img.shape
             lines = ocr_lines(img, tess, lang, tmp)
-            pages.append(dict(name=name, W=W, H=H, lines=lines, pos=entry_pos(name, photo_pos, len(pages) + 1)))
-            log(tr('   Seite %d/%d  %s  (%d Zeilen)', '   Page %d/%d  %s  (%d lines)') % (i, len(prepared), name, len(lines)))
+            figs = find_figures(img, lines)
+            pages.append(dict(name=name, W=W, H=H, lines=lines, figs=figs, pos=entry_pos(name, photo_pos, len(pages) + 1)))
+            n_it = sum(1 for l in lines if IT0 in l['text'])
+            log(tr('   Seite %d/%d  %s  (%d Zeilen%s%s)', '   Page %d/%d  %s  (%d lines%s%s)') % (
+                i, len(prepared), name, len(lines),
+                tr(', %d mit Kursiv', ', %d with italics') % n_it if n_it else '',
+                tr(', %d Bild(er)', ', %d picture(s)') % len(figs) if figs else ''))
     log(tr('3/3 EPUB bauen ...', '3/3 Building EPUB ...'))
     remove_furniture(pages)
     report = {}
