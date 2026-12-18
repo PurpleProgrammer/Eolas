@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
         c.addView(t);
         int zips = b.zips().size();
         TextView st = new TextView(this);
-        st.setText(b.pages.size() + " Fotos (" + b.pageCount() + " Seiten) · Cover  + (b.cover.length() > 0 ? "ja" : "fehlt")
+        st.setText(b.pages.size() + " Fotos (" + b.pageCount() + " Seiten) · Cover " + (b.cover.length() > 0 ? "ja" : "fehlt")
             + " · " + Util.mb(b.bytes()) + (zips > 0 ? " · " + zips + " Zip-Teil" + (zips == 1 ? "" : "e") : ""));
         st.setTextColor(0xFFB0BEC5);
         c.addView(st);
