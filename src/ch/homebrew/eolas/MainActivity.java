@@ -54,9 +54,12 @@ public class MainActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
         setContentView(sv);
+        Updater.onStatus(this, getIntent());
     }
 
     protected void onResume() { super.onResume(); refresh(); Updater.resumePending(this); }
+
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); Updater.onStatus(this, i); }
 
     protected void onStart() { super.onStart(); Updater.autoCheck(this); }
 

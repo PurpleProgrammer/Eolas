@@ -147,11 +147,51 @@ class Updater {
             return;
         }
         Toast.makeText(a, R.string.upd_starting, Toast.LENGTH_SHORT).show();
-        Uri u = new Uri.Builder().scheme("content").authority(ShareProvider.AUTH).appendPath("_update").appendPath(apk.getName()).build();
-        Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(u, "application/vnd.android.package-archive");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        a.startActivity(i);
+        // PackageInstaller session instead of ACTION_VIEW: the system reports back to MainActivity (onNewIntent),
+        // which then shows the confirmation. ACTION_VIEW sometimes did nothing on the first try.
+        try {
+            android.content.pm.PackageInstaller pi = a.getPackageManager().getPackageInstaller();
+            android.content.pm.PackageInstaller.SessionParams sp = new android.content.pm.PackageInstaller.SessionParams(
+                android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            sp.setAppPackageName(a.getPackageName());
+            int id = pi.createSession(sp);
+            android.content.pm.PackageInstaller.Session s = pi.openSession(id);
+            try {
+                OutputStream out = s.openWrite("eolas.apk", 0, apk.length());
+                InputStream in = new FileInputStream(apk);
+                try {
+                    byte[] b = new byte[65536]; int n;
+                    while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                    s.fsync(out);
+                } finally { in.close(); out.close(); }
+                Intent cb = new Intent(a, MainActivity.class).setAction(ACTION_STATUS)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                int fl = android.app.PendingIntent.FLAG_UPDATE_CURRENT | 0x02000000; // FLAG_MUTABLE: the system adds the status extras
+                s.commit(android.app.PendingIntent.getActivity(a, id, cb, fl).getIntentSender());
+            } finally { s.close(); }
+        } catch (Exception e) {
+            Toast.makeText(a, a.getString(R.string.upd_dl_failed, String.valueOf(e.getMessage())), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    static final String ACTION_STATUS = "ch.homebrew.eolas.INSTALL_STATUS";
+
+    /** Called by MainActivity with the installer's status intent. */
+    static void onStatus(Activity a, Intent i) {
+        if (i == null || !ACTION_STATUS.equals(i.getAction())) return;
+        int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
+        if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = (Intent) i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { a.startActivity(confirm); } catch (Exception e) { }
+            }
+        } else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS
+                && st != android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) {
+            String m = i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
+            Toast.makeText(a, a.getString(R.string.upd_install_failed, String.valueOf(m)), Toast.LENGTH_LONG).show();
+        }
+        a.setIntent(new Intent(a, MainActivity.class));
     }
 
     /** Beim Start: höchstens alle 12 Stunden still nachsehen; heruntergeladene APK nach erfolgreichem Update löschen. */

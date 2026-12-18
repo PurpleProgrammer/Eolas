@@ -61,6 +61,7 @@ Procedure: straighten the photos, run OCR with Tesseract in the language from th
     <string name="upd_too_small">file too small</string>
     <string name="upd_bad_apk">not a valid APK</string>
     <string name="upd_allow">Please turn on “Allow from this source” for Eolas and go back – the update then starts by itself</string>
+    <string name="upd_install_failed">Installation failed: %1$s</string>
     <string name="upd_starting">Starting installation …</string>
     <string name="shutter">CAPTURE</string>
     <string name="shutter_cover">COVER
