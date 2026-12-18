@@ -3,7 +3,6 @@
     <string name="app_name">Eolas</string>
     <string name="default_title">New book</string>
     <string name="untitled">Untitled</string>
-    <string name="version_line">Version %1$s  ·  Check for updates</string>
     <string name="checking_update">Checking for updates …</string>
     <string name="new_book_btn">+ New book</string>
     <string name="storage_line">Free: %1$s (about %2$d photos)</string>
@@ -163,8 +162,6 @@ Create zip packages and send them to the PC?</string>
         <item>Share menu (other app)</item>
         <item>Delete photos (EPUB is fine)</item>
         <item>Delete whole book</item>
-        <item>Change PC connection (IP, code)</item>
-        <item>Design (look of the app)</item>
     </string-array>
     <string name="design_title">Design</string>
     <string-array name="design_items">
@@ -175,4 +172,8 @@ Create zip packages and send them to the PC?</string>
         <item>Digital Scriptorium · Light</item>
         <item>Digital Scriptorium · Dark</item>
     </string-array>
+    <string name="settings_title">Settings</string>
+    <string name="settings_design">Design: %1$s</string>
+    <string name="settings_pc">PC connection (IP, pairing code)</string>
+    <string name="settings_update">Check for updates (installed: %1$s)</string>
 </resources>

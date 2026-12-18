@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
         int p = Util.dp(this, 12), e = Util.dp(this, 4);
         root.setPadding(p, Util.dp(this, 24), p, Util.dp(this, 24));
         sv.addView(root);
-        // Kopf: Marken-Icon der Familie + Wortmarke. Antippen öffnet die Design-Auswahl.
+        // Kopf: Marken-Icon der Familie + Wortmarke, rechts das Zahnrad für die App-Einstellungen.
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -38,23 +38,15 @@ public class MainActivity extends Activity {
         h.setTypeface(Design.heading());
         h.setPadding(Util.dp(this, 12), 0, 0, 0);
         head.addView(h, new LinearLayout.LayoutParams(0, -2, 1));
-        View.OnClickListener design = new View.OnClickListener() { public void onClick(View v) { Design.chooser(MainActivity.this); } };
-        head.setOnClickListener(design);
-        // Sichtbarer Zugang zur Design-Auswahl, auch wenn noch kein Buch (und damit kein «Mehr …») da ist.
-        Button db = Util.button(this, getString(R.string.design_title), Design.Kind.SECONDARY);
-        db.setTextSize(13);
-        db.setOnClickListener(design);
-        head.addView(db, new LinearLayout.LayoutParams(-2, -2));
+        ImageButton gear = new ImageButton(this);
+        Design.styleIcon(gear);
+        gear.setImageDrawable(new Design.Gear(this));
+        gear.setContentDescription(getString(R.string.settings_title));
+        gear.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { settings(); } });
+        head.addView(gear, new LinearLayout.LayoutParams(Util.dp(this, 48), Util.dp(this, 48)));
         root.addView(head);
-        TextView ver = Design.text(this, getString(R.string.version_line, Updater.currentName(this)), "accentText", 13);
-        ver.setPadding(e, Util.dp(this, 12), e, Util.dp(this, 4));
-        ver.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            Toast.makeText(MainActivity.this, R.string.checking_update, Toast.LENGTH_SHORT).show();
-            Updater.check(MainActivity.this, false);
-        } });
-        root.addView(ver);
         storage = Design.text(this, "", "textMuted", 12);
-        storage.setPadding(e, 0, e, Util.dp(this, 12));
+        storage.setPadding(e, Util.dp(this, 12), e, Util.dp(this, 12));
         root.addView(storage);
         Button nb = Util.button(this, getString(R.string.new_book_btn), Design.Kind.PRIMARY);
         root.addView(nb, Util.lp(this, -1, -2, 0));
@@ -163,10 +155,30 @@ public class MainActivity extends Activity {
                 else if (w == 3) confirm(getString(R.string.confirm_delete_book, b.title), new Runnable() { public void run() {
                     Util.deleteTree(b.dir); refresh();
                 } });
-                else if (w == 5) Design.chooser(MainActivity.this);
-                else PcLink.askIp(MainActivity.this, new Runnable() { public void run() { PcLink.askCode(MainActivity.this, null); } });
             }
         }).show();
+    }
+
+    /** App-Einstellungen (Zahnrad): Design, PC-Verbindung, Update. Gelten für die ganze App, nicht für ein Buch. */
+    void settings() {
+        String ch = Design.choice(this);
+        String[] labels = getResources().getStringArray(R.array.design_items);
+        String cur = labels[0];
+        for (int i = 0; i < Design.CHOICES.length; i++) if (Design.CHOICES[i].equals(ch)) cur = labels[i];
+        String[] items = {
+            getString(R.string.settings_design, cur),
+            getString(R.string.settings_pc),
+            getString(R.string.settings_update, Updater.currentName(this))};
+        new AlertDialog.Builder(this).setTitle(R.string.settings_title).setItems(items, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                if (w == 0) Design.chooser(MainActivity.this);
+                else if (w == 1) PcLink.askIp(MainActivity.this, new Runnable() { public void run() { PcLink.askCode(MainActivity.this, null); } });
+                else {
+                    Toast.makeText(MainActivity.this, R.string.checking_update, Toast.LENGTH_SHORT).show();
+                    Updater.check(MainActivity.this, false);
+                }
+            }
+        }).setNegativeButton(R.string.close_btn, null).show();
     }
 
     void confirm(String msg, final Runnable yes) {

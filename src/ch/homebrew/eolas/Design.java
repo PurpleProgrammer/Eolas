@@ -16,7 +16,14 @@ import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.view.View;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.TextView;
 import java.util.HashMap;
 import java.util.Map;
@@ -147,6 +154,50 @@ final class Design {
             new int[]{c("textMuted"), k == Kind.SECONDARY ? c("selectionText") : txt, txt}));
         b.setTypeface(label());
         b.setStateListAnimator(null);   // keine Material-Erhebung/Schatten auf Buttons
+    }
+
+    /** Rahmenlose Symbol-Schaltfläche: Fläche nur bei Hover/Druck, Fokusring wie bei Buttons. */
+    static void styleIcon(ImageButton b) {
+        Context c = b.getContext();
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, layer(c, c("selection"), 0, 0, false));
+        s.addState(new int[]{android.R.attr.state_focused}, layer(c, 0, 0, 0, true));
+        s.addState(new int[]{android.R.attr.state_hovered}, layer(c, c("surfaceAlt"), 0, 0, false));
+        s.addState(new int[]{}, new ColorDrawable(0));
+        b.setBackground(s);
+        int pad = Util.dp(c, 12);
+        b.setPadding(pad, pad, pad, pad);
+        b.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+    }
+
+    /** Zahnrad als Vektor in textSecondary (kein Emoji, damit es in allen Themes gleich aussieht). */
+    static class Gear extends Drawable {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final int size;
+        Gear(Context c) { p.setColor(c("textSecondary")); size = Util.dp(c, 24); }
+        public void draw(Canvas cv) {
+            Rect b = getBounds();
+            float cx = b.exactCenterX(), cy = b.exactCenterY(), r = Math.min(b.width(), b.height()) / 2f;
+            float ro = r, ri = r * 0.74f;
+            Path path = new Path();
+            int teeth = 8;
+            for (int i = 0; i < teeth * 4; i++) {
+                // Zahn: zwei Punkte aussen, zwei innen, abwechselnd
+                double a = Math.PI * 2 * i / (teeth * 4) - Math.PI / (teeth * 4);
+                float rr = (i % 4 == 1 || i % 4 == 2) ? ro : ri;
+                float x = cx + (float) (Math.cos(a) * rr), y = cy + (float) (Math.sin(a) * rr);
+                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            }
+            path.close();
+            path.addCircle(cx, cy, r * 0.32f, Path.Direction.CCW);
+            path.setFillType(Path.FillType.EVEN_ODD);
+            cv.drawPath(path, p);
+        }
+        public int getIntrinsicWidth() { return size; }
+        public int getIntrinsicHeight() { return size; }
+        public void setAlpha(int a) { p.setAlpha(a); }
+        public void setColorFilter(ColorFilter f) { p.setColorFilter(f); }
+        public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     /** Auswahl Familie + Modus; speichert und baut den Bildschirm neu auf. */
