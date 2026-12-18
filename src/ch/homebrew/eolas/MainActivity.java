@@ -168,11 +168,14 @@ public class MainActivity extends Activity {
         String[] items = {
             getString(R.string.settings_design, cur),
             getString(R.string.settings_pc),
+            getString(R.string.settings_voice),
             getString(R.string.settings_update, Updater.currentName(this))};
         new AlertDialog.Builder(this).setTitle(R.string.settings_title).setItems(items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) Design.chooser(MainActivity.this);
                 else if (w == 1) PcLink.askIp(MainActivity.this, new Runnable() { public void run() { PcLink.askCode(MainActivity.this, null); } });
+                else if (w == 2) new AlertDialog.Builder(MainActivity.this).setTitle(R.string.settings_voice)
+                    .setMessage(R.string.voice_guide).setPositiveButton(R.string.close_btn, null).show();
                 else {
                     Toast.makeText(MainActivity.this, R.string.checking_update, Toast.LENGTH_SHORT).show();
                     Updater.check(MainActivity.this, false);

@@ -75,7 +75,9 @@ capture</string>
     <string name="voice_off">Voice: off</string>
     <string name="voice_unavailable">Speech recognition is not available on this phone</string>
     <string name="voice_denied">Without microphone access the voice command does not work</string>
-    <string name="voice_hint">Say “Photo”, “Click” or “Next” to take a picture</string>
+    <string name="settings_voice">Voice command: how it works</string>
+    <string name="voice_guide">1. Open a book with “Scan”.\n2. Tap “Voice: off” so it shows “Voice: ON”. The first time, allow the microphone.\n3. Hold the book with both hands and say “Go”, “Los” or “Klick”. Eolas takes the picture and vibrates once it is saved.\n4. Turn the page and say the word again.\n\nWhile voice is on, the media sound is muted so the microphone does not beep. It comes back when you leave the scan screen.</string>
+    <string name="voice_hint">Say “Go”, “Los” or “Klick” to take a picture</string>
     <string name="auto_on">Auto: ON</string>
     <string name="auto_off">Auto: off</string>
     <string name="cover_word">Cover</string>
@@ -148,7 +150,7 @@ Create zip packages and send them to the PC?</string>
     <string name="batch_item">Parts %1$d–%2$d of %3$d</string>
     <string name="pc_sending">Sending to PC</string>
     <string name="pc_searching">Looking for the PC …</string>
-    <string name="pc_not_found">PC not found. Is the Eolas receiver running on the PC and are both on the same Wi-Fi?</string>
+    <string name="pc_not_found">PC not found. Start the Eolas receiver on the PC (Eolas-receiver.bat, it closes itself after each book) and check that both are on the same Wi-Fi.</string>
     <string name="pc_failed_title">Sending to PC failed</string>
     <string name="pc_failed_msg">%1$s</string>
     <string name="pc_retry">Try again</string>

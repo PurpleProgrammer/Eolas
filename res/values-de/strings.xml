@@ -75,7 +75,9 @@ aufnehmen</string>
     <string name="voice_off">Sprache: aus</string>
     <string name="voice_unavailable">Spracherkennung ist auf diesem Handy nicht verfügbar</string>
     <string name="voice_denied">Ohne Mikrofonzugriff funktioniert der Sprachbefehl nicht</string>
-    <string name="voice_hint">Sag «Foto», «Klick» oder «Weiter», um auszulösen</string>
+    <string name="settings_voice">Sprachbefehl: so geht es</string>
+    <string name="voice_guide">1. Ein Buch mit «Scannen» öffnen.\n2. Auf «Sprache: aus» tippen, bis «Sprache: AN» steht. Beim ersten Mal das Mikrofon erlauben.\n3. Das Buch mit beiden Händen halten und «Go», «Los» oder «Klick» sagen. Eolas löst aus und vibriert, sobald das Foto gespeichert ist.\n4. Umblättern und das Wort wieder sagen.\n\nSolange die Sprache an ist, ist der Medienton stumm, damit das Mikrofon nicht piept. Er kommt zurück, sobald du den Scan-Bildschirm verlässt.</string>
+    <string name="voice_hint">Sag «Go», «Los» oder «Klick», um auszulösen</string>
     <string name="auto_on">Auto: AN</string>
     <string name="auto_off">Auto: aus</string>
     <string name="cover_word">Cover</string>
@@ -148,7 +150,7 @@ Zip-Pakete erstellen und an den PC senden?</string>
     <string name="batch_item">Teile %1$d–%2$d von %3$d</string>
     <string name="pc_sending">An PC senden</string>
     <string name="pc_searching">Suche den PC …</string>
-    <string name="pc_not_found">PC nicht gefunden. Läuft der Eolas-Empfänger auf dem PC, und sind beide im selben WLAN?</string>
+    <string name="pc_not_found">PC nicht gefunden. Starte auf dem PC den Eolas-Empfänger (Eolas-receiver.bat, er schliesst sich nach jedem Buch selbst) und prüfe, ob beide im selben WLAN sind.</string>
     <string name="pc_failed_title">Senden an den PC fehlgeschlagen</string>
     <string name="pc_failed_msg">%1$s</string>
     <string name="pc_retry">Nochmals</string>

@@ -49,4 +49,6 @@ EOLAS RECEIVER (send scans from the phone to this PC over Wi-Fi)
 2. Double-click "Eolas-receiver.bat". On the first start Windows asks about the firewall:
    allow "Private networks". The window shows a 6-digit pairing code.
 3. In Eolas press "Send to PC" and enter the code once.
+The receiver closes itself once a book has arrived completely; start it again for the next book.
+(Add --stay to the bat call to keep it running.)
 Autostart: press Win+R, type shell:startup, put a shortcut to the bat file there.

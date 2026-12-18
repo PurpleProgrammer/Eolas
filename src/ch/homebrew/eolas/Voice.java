@@ -12,10 +12,9 @@ import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.Locale;
 
-/** Listens continuously for a short spoken command ("Foto", "Photo", "Klick" …) and fires the shutter. */
+/** Listens continuously for a short spoken command ("Go", "Los", "Klick") and fires the shutter. */
 class Voice implements RecognitionListener {
-    static final String[] WORDS = { "foto", "photo", "fotos", "photos", "klick", "click", "clic", "bild", "scan",
-        "scannen", "aufnahme", "shoot", "snap", "cheese", "weiter", "next", "los", "go" };
+    static final String[] WORDS = { "go", "los", "klick", "click", "clic" };
 
     final Context c;
     final Runnable onCommand;

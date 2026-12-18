@@ -8,6 +8,7 @@ Every book lands in its own subfolder of the base folder:
 Base folder: first argument, otherwise the parent of the folder this script is in
 (script in D:\\Claude\\E-Books\\_eolas  ->  books in D:\\Claude\\E-Books).
 
+By default the receiver closes itself after one complete book (--stay keeps it running).
 On first start a 6-digit pairing code is created and shown. Enter it once in Eolas.
 Only Python's standard library is used.
 """
@@ -18,7 +19,9 @@ from urllib.parse import urlparse, parse_qs
 TCP_PORT = 47124
 UDP_PORT = 47123
 HERE = os.path.dirname(os.path.abspath(__file__))
-BASE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(HERE)
+ARGS = [x for x in sys.argv[1:] if not x.startswith("--")]
+EXIT_AFTER_BOOK = "--stay" not in sys.argv   # default: close itself once a book has arrived completely
+BASE = os.path.abspath(ARGS[0]) if ARGS else os.path.dirname(HERE)
 CONF = os.path.join(HERE, "eolas-receiver.json")
 
 
@@ -126,6 +129,9 @@ class Handler(BaseHTTPRequestHandler):
             f.write(text)
         log("book complete: %s" % d)
         self.reply(200, {"ok": True, "path": d})
+        if EXIT_AFTER_BOOK:
+            log("closing (one book per start, use --stay to keep running)")
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
 
 
 def udp_loop():
@@ -157,7 +163,10 @@ def main():
     print("  Books go to : %s" % BASE)
     print("  Pairing code: %s   (enter it once in Eolas)" % CODE)
     print("  IP address  : %s   (only needed if Eolas does not find the PC)" % local_ip())
-    print("  Leave this window open. Close it to stop.")
+    if EXIT_AFTER_BOOK:
+        print("  The receiver closes itself once a book has arrived completely.")
+    else:
+        print("  Leave this window open. Close it to stop.")
     srv.serve_forever()
 
 
