@@ -1,5 +1,7 @@
 package ch.homebrew.eolas;
 
+import android.graphics.*;
+import android.media.ExifInterface;
 import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -13,18 +15,37 @@ class Exporter {
     static String zipNameFmt = "%1$s - Part %2$d of %3$d.zip";
     static final int MAX_PAGES = 80;
     static final long MAX_BYTES = 28L * 1000 * 1000; // Claude upload limit is 30 MB per file
+    static final int MAX_SIDE = 3600;   // long side in pixels, ~300 dpi for a double page, enough for OCR
+    static final int QUALITY = 85;      // JPEG quality of the packed copies (the original photos stay untouched)
 
     static List<File> run(Book b, Progress pr) throws Exception {
         File out = b.exportDir();
         File[] old = out.listFiles();
         if (old != null) for (File f : old) f.delete();
 
+        // Shrink copies first so that more photos fit into each part (fewer uploads)
+        File tmp = new File(out, ".small");
+        Util.deleteTree(tmp);
+        tmp.mkdirs();
+        int prep = b.pages.size() + (b.cover.length() > 0 ? 1 : 0);
+        int total = prep * 2, done = 0;
+        File coverSmall = null;
+        if (b.cover.length() > 0) {
+            coverSmall = shrink(new File(b.dir, b.cover), new File(tmp, "cover.jpg"));
+            if (pr != null) pr.step(++done, total);
+        }
+        List<File> small = new ArrayList<File>();
+        for (int i = 0; i < b.pages.size(); i++) {
+            small.add(shrink(new File(b.dir, b.pages.get(i).file), new File(tmp, String.format(Locale.US, "%04d.jpg", i + 1))));
+            if (pr != null) pr.step(++done, total);
+        }
+
         // Teile bestimmen
         List<List<Integer>> parts = new ArrayList<List<Integer>>();
         List<Integer> cur = new ArrayList<Integer>();
-        long bytes = b.cover.length() > 0 ? new File(b.dir, b.cover).length() : 0;
+        long bytes = coverSmall != null ? coverSmall.length() : 0;
         for (int i = 0; i < b.pages.size(); i++) {
-            long s = new File(b.dir, b.pages.get(i).file).length();
+            long s = small.get(i).length();
             if (!cur.isEmpty() && (cur.size() >= MAX_PAGES || bytes + s > MAX_BYTES)) {
                 parts.add(cur); cur = new ArrayList<Integer>(); bytes = 0;
             }
@@ -32,7 +53,6 @@ class Exporter {
         }
         if (!cur.isEmpty() || parts.isEmpty()) parts.add(cur);
 
-        int total = b.pages.size() + (b.cover.length() > 0 ? 1 : 0), done = 0;
         List<File> files = new ArrayList<File>();
         String base = Book.safe(b.title);
         for (int k = 0; k < parts.size(); k++) {
@@ -42,16 +62,17 @@ class Exporter {
             try {
                 put(z, "manifest.json", manifest(b, parts, k).getBytes("UTF-8"));
                 if (k == 0 && b.cover.length() > 0) {
-                    putFile(z, "cover.jpg", new File(b.dir, b.cover));
+                    putFile(z, "cover.jpg", coverSmall);
                     if (pr != null) pr.step(++done, total);
                 }
                 for (int i : parts.get(k)) {
-                    putFile(z, String.format(Locale.US, "%04d.jpg", i + 1), new File(b.dir, b.pages.get(i).file));
+                    putFile(z, String.format(Locale.US, "%04d.jpg", i + 1), small.get(i));
                     if (pr != null) pr.step(++done, total);
                 }
             } finally { z.close(); }
             files.add(zf);
         }
+        Util.deleteTree(tmp);
         b.exported = System.currentTimeMillis();
         b.save();
         return files;
@@ -87,6 +108,44 @@ class Exporter {
         }
         j.put("pages", a);
         return j.toString(1);
+    }
+
+    /** Writes an upright copy with the long side at most MAX_SIDE; falls back to the original if decoding fails. */
+    static File shrink(File src, File dst) throws IOException {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(src.getPath(), o);
+            int w = o.outWidth, h = o.outHeight;
+            if (w <= 0 || h <= 0) return src;
+            int sample = 1;
+            while (Math.max(w, h) / (sample * 2) >= MAX_SIDE) sample *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            Bitmap bm = BitmapFactory.decodeFile(src.getPath(), o);
+            if (bm == null) return src;
+            int rot = 0;
+            try {
+                int or = new ExifInterface(src.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                rot = or == ExifInterface.ORIENTATION_ROTATE_90 ? 90 : or == ExifInterface.ORIENTATION_ROTATE_180 ? 180 : or == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
+            } catch (Exception e) { }
+            float sc = Math.min(1f, MAX_SIDE / (float) Math.max(bm.getWidth(), bm.getHeight()));
+            if (sc < 1f || rot != 0) {
+                Matrix m = new Matrix();
+                m.postScale(sc, sc);
+                m.postRotate(rot);
+                Bitmap b2 = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+                if (b2 != bm) bm.recycle();
+                bm = b2;
+            }
+            FileOutputStream fo = new FileOutputStream(dst);
+            try { bm.compress(Bitmap.CompressFormat.JPEG, QUALITY, fo); } finally { fo.close(); bm.recycle(); }
+            if (dst.length() == 0 || dst.length() >= src.length()) { dst.delete(); return src; }
+            return dst;
+        } catch (OutOfMemoryError e) {
+            dst.delete();
+            return src;
+        }
     }
 
     static void put(ZipOutputStream z, String name, byte[] data) throws IOException {

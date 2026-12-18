@@ -151,10 +151,25 @@ class Flow {
     }
 
     /** Share sheet, or straight to the Claude app. */
-    static void share(Activity a, Book b, boolean directToClaude) {
-        List<File> zips = b.zips();
-        String text = prompt(a, b, zips.size());
-        copyPrompt(a, b, zips.size());
+    static final int MAX_FILES = 20;   // Claude accepts at most 20 files per message
+
+    static void share(final Activity a, final Book b, final boolean directToClaude) {
+        final List<File> zips = b.zips();
+        if (zips.size() <= MAX_FILES) { share(a, b, directToClaude, zips, zips.size()); return; }
+        int n = (zips.size() + MAX_FILES - 1) / MAX_FILES;
+        String[] items = new String[n];
+        for (int k = 0; k < n; k++)
+            items[k] = a.getString(R.string.batch_item, k * MAX_FILES + 1, Math.min(zips.size(), (k + 1) * MAX_FILES), zips.size());
+        new AlertDialog.Builder(a).setTitle(R.string.batch_title).setItems(items, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int k) {
+                share(a, b, directToClaude, zips.subList(k * MAX_FILES, Math.min(zips.size(), (k + 1) * MAX_FILES)), zips.size());
+            }
+        }).show();
+    }
+
+    static void share(Activity a, Book b, boolean directToClaude, List<File> zips, int allParts) {
+        String text = prompt(a, b, allParts);
+        copyPrompt(a, b, allParts);
         ArrayList<Uri> uris = new ArrayList<Uri>();
         for (File f : zips) uris.add(ShareProvider.uriFor(b, f));
         Intent i = new Intent(uris.size() == 1 ? Intent.ACTION_SEND : Intent.ACTION_SEND_MULTIPLE);
