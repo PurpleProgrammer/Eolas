@@ -138,6 +138,15 @@ Zip-Pakete erstellen und an Claude senden?</string>
         <item>Fussnoten / Tabelle</item>
         <item>Titelseite</item>
     </string-array>
+    <string name="saving_downloads">Speichere in Downloads/Eolas …</string>
+    <string name="save_downloads_failed">Speichern in Downloads fehlgeschlagen: %1$s – Teilen-Menü wird geöffnet</string>
+    <string name="saved_title">In Downloads/Eolas gespeichert</string>
+    <string name="saved_msg">%1$d Zip-Datei(en) gespeichert:%2$s\n\nDer Auftragstext ist in der Zwischenablage.\n\nSo geht es weiter:\n1. Claude-App öffnen und das Projekt «E-Books» wählen.\n2. Im Projekt-Chat die Zip-Datei(en) aus Downloads/Eolas anhängen.\n3. Auftragstext einfügen und senden.\n\nDas Buch bekommt dann im Projekt einen eigenen Thread.</string>
+    <string name="open_claude">Claude öffnen</string>
+    <string name="share_directly">Direkt teilen</string>
+    <string name="close_btn">Schliessen</string>
+    <string name="claude_not_installed">Claude-App nicht gefunden</string>
+    <string name="attach_hint">Projekt «E-Books» → Zip aus Downloads/Eolas anhängen → Auftragstext einfügen</string>
     <string-array name="more_items">
         <item>Buchdaten bearbeiten</item>
         <item>Teilen-Menü (andere App)</item>

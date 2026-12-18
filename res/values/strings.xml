@@ -138,6 +138,15 @@ Create zip packages and send them to Claude?</string>
         <item>Footnotes / table</item>
         <item>Title page</item>
     </string-array>
+    <string name="saving_downloads">Saving to Downloads/Eolas …</string>
+    <string name="save_downloads_failed">Could not save to Downloads: %1$s – opening the share menu</string>
+    <string name="saved_title">Saved to Downloads/Eolas</string>
+    <string name="saved_msg">%1$d zip file(s) saved:%2$s\n\nThe request text is in the clipboard.\n\nNext steps:\n1. Open the Claude app and the project “E-Books”.\n2. In the project chat, attach the zip file(s) from Downloads/Eolas.\n3. Paste the request text and send.\n\nThe book then gets its own thread in the project.</string>
+    <string name="open_claude">Open Claude</string>
+    <string name="share_directly">Share directly</string>
+    <string name="close_btn">Close</string>
+    <string name="claude_not_installed">Claude app not found</string>
+    <string name="attach_hint">Project “E-Books” → attach the zip from Downloads/Eolas → paste the request text</string>
     <string-array name="more_items">
         <item>Edit book details</item>
         <item>Share menu (other app)</item>
