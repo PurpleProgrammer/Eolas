@@ -552,7 +552,6 @@ public class ScanActivity extends Activity {
     void capture() {
         if (busy || sess == null || cam == null) return;
         busy = true;
-        vibrate();
         shotHash = curHash;
         pendingCover = coverNext;
         pendingFile = pendingCover ? new File(book.dir, "cover.jpg") : new File(book.dir, book.nextName());
@@ -629,11 +628,8 @@ public class ScanActivity extends Activity {
         finally { if (img != null) img.close(); }
     }
 
-    /** Kurzer Impuls beim Auslösen. */
-    void vibrate() { buzz(new long[]{0, 60}); }
-
-    /** Doppelter Impuls, wenn das Foto gespeichert ist. */
-    void vibrateSaved() { buzz(new long[]{0, 70, 90, 70}); }
+    /** Ein Impuls, wenn das Foto gespeichert ist. */
+    void vibrateSaved() { buzz(new long[]{0, 70}); }
 
     /** Vibration mit Alarm-Verwendung, damit die Systemeinstellung «Berührungsfeedback» sie nicht verschluckt. */
     boolean buzz(long[] pattern) {
@@ -650,9 +646,6 @@ public class ScanActivity extends Activity {
                 ok = true;
             } catch (Throwable t) { }
             if (!ok) { v.vibrate(pattern, -1, aa); ok = true; }
-        } catch (Throwable e) { }
-        try {   // zusätzlich das System-Haptikmuster am Auslöser
-            btnShutter.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Throwable e) { }
         return ok;
     }
@@ -677,7 +670,7 @@ public class ScanActivity extends Activity {
                 final String code = Isbn.decode(b);
                 ui.post(new Runnable() { public void run() {
                     isbnBusy = false;
-                    if (code != null && isbnMode) { isbnMode = false; vibrate(); updateUi(); onIsbn(code); }
+                    if (code != null && isbnMode) { isbnMode = false; vibrateSaved(); updateUi(); onIsbn(code); }
                 } });
             } }).start();
             return;

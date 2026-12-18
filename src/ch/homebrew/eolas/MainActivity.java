@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         setContentView(sv);
     }
 
-    protected void onResume() { super.onResume(); refresh(); }
+    protected void onResume() { super.onResume(); refresh(); Updater.resumePending(this); }
 
     protected void onStart() { super.onStart(); Updater.autoCheck(this); }
 

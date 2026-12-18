@@ -122,6 +122,16 @@ class Updater {
         } }).start();
     }
 
+    static File pending;
+
+    /** Nach der Rückkehr aus den Einstellungen die bereits geladene APK installieren. */
+    static void resumePending(Activity a) {
+        if (pending != null && pending.exists() && canInstall(a)) {
+            File f = pending; pending = null;
+            install(a, f);
+        }
+    }
+
     static boolean canInstall(Activity a) {
         try {
             return (Boolean) a.getPackageManager().getClass().getMethod("canRequestPackageInstalls").invoke(a.getPackageManager());
@@ -130,11 +140,13 @@ class Updater {
 
     static void install(Activity a, File apk) {
         if (!canInstall(a)) {
-            Toast.makeText(a, "Bitte «Apps installieren» für Eolas erlauben und danach das Update nochmals starten", Toast.LENGTH_LONG).show();
+            pending = apk;
+            Toast.makeText(a, "Bitte «Installation erlauben» für Eolas einschalten und zurückgehen – das Update startet dann von selbst", Toast.LENGTH_LONG).show();
             Intent s = new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + a.getPackageName()));
             a.startActivity(s);
             return;
         }
+        Toast.makeText(a, "Installation wird gestartet …", Toast.LENGTH_SHORT).show();
         Uri u = new Uri.Builder().scheme("content").authority(ShareProvider.AUTH).appendPath("_update").appendPath(apk.getName()).build();
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(u, "application/vnd.android.package-archive");
@@ -146,7 +158,12 @@ class Updater {
     static void autoCheck(Activity a) {
         SharedPreferences p = a.getSharedPreferences("update", Context.MODE_PRIVATE);
         File f = new File(a.getExternalFilesDir(null), "update/eolas.apk");
-        if (f.exists()) f.delete();
+        if (f.exists() && pending == null) {      // nur löschen, wenn sie nicht mehr neuer ist als die installierte Version
+            try {
+                android.content.pm.PackageInfo pi = a.getPackageManager().getPackageArchiveInfo(f.getPath(), 0);
+                if (pi == null || pi.versionCode <= currentCode(a)) f.delete();
+            } catch (Exception e) { f.delete(); }
+        }
         long now = System.currentTimeMillis();
         if (now - p.getLong("last", 0) < 12L * 3600 * 1000) return;
         p.edit().putLong("last", now).apply();
