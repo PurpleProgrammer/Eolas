@@ -17,7 +17,7 @@ The app UI is English by default and switches to German automatically when the p
 - Before packing, the app warns about anything forgotten (cover, title, author, too few photos)
 - Photos are only deleted after explicit confirmation
 - **Update function:** Eolas checks the latest GitHub release at start (at most every 12 hours) and on demand ("Check for updates"), downloads the APK and starts the installation.
-- Two designs, each light and dark: Celtic Editorial (default) and Digital Scriptorium. "More …" → "Design" or tap the logo; "like the system" follows the phone's dark mode. Colours come from `design/themes.json`; after changing it run `python3 design/gen-theme-res.py`
+- Two designs, each light and dark: Celtic Editorial (default) and Digital Scriptorium. "Design" button at the top (also "More …" → "Design"); "like the system" follows the phone's dark mode. Colours come from `design/themes.json`; after changing it run `python3 design/gen-theme-res.py`
 
 ## Zip package (`manifest.json`, format `buchscan-1`)
 Fields: `title`, `author`, `language` (Tesseract code), `isbn`, `part`, `parts`, `photos_total`, `pages_total`, `cover`, `pages[]` with `n`, `file`, `type` (`text|illustration|contents|blank|footnotes|title`), `mode` (`spread|single`), `book_pages`, `part`. Photos are named `0001.jpg`, `0002.jpg` ... (each part holds only a slice, the manifest is complete in every part). The cover is `cover.jpg` in part 1.

@@ -30,15 +30,21 @@ public class MainActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(e, 0, e, 0);
+        head.setPadding(e, 0, 0, 0);
         ImageView logo = new ImageView(this);
         logo.setImageResource(Design.brandIcon());
         head.addView(logo, new LinearLayout.LayoutParams(Util.dp(this, 40), Util.dp(this, 40)));
         TextView h = Design.text(this, getString(R.string.app_name), "text", 26);
         h.setTypeface(Design.heading());
         h.setPadding(Util.dp(this, 12), 0, 0, 0);
-        head.addView(h);
-        head.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Design.chooser(MainActivity.this); } });
+        head.addView(h, new LinearLayout.LayoutParams(0, -2, 1));
+        View.OnClickListener design = new View.OnClickListener() { public void onClick(View v) { Design.chooser(MainActivity.this); } };
+        head.setOnClickListener(design);
+        // Sichtbarer Zugang zur Design-Auswahl, auch wenn noch kein Buch (und damit kein «Mehr …») da ist.
+        Button db = Util.button(this, getString(R.string.design_title), Design.Kind.SECONDARY);
+        db.setTextSize(13);
+        db.setOnClickListener(design);
+        head.addView(db, new LinearLayout.LayoutParams(-2, -2));
         root.addView(head);
         TextView ver = Design.text(this, getString(R.string.version_line, Updater.currentName(this)), "accentText", 13);
         ver.setPadding(e, Util.dp(this, 12), e, Util.dp(this, 4));
