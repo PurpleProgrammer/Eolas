@@ -61,6 +61,7 @@ Ablauf: Fotos entzerren, OCR mit Tesseract in der Sprache aus dem Manifest, Kopf
     <string name="upd_too_small">Datei zu klein</string>
     <string name="upd_bad_apk">keine gültige APK</string>
     <string name="upd_allow">Bitte «Installation erlauben» für Eolas einschalten und zurückgehen – das Update startet dann von selbst</string>
+    <string name="upd_install_failed">Installation fehlgeschlagen: %1$s</string>
     <string name="upd_starting">Installation wird gestartet …</string>
     <string name="shutter">AUFNAHME</string>
     <string name="shutter_cover">COVER

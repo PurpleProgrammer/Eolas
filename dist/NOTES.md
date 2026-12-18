@@ -1,6 +1,4 @@
 Changes:
 
-- "Finish / zip" and "Send to Claude" now save the zip parts to Downloads/Eolas and copy the request text to the clipboard
-- A dialog explains the next steps: open the Claude app, go to the project "E-Books", attach the zip file(s) from Downloads/Eolas in the project chat and paste the request text. Each book then gets its own thread
-- Buttons in the dialog: "Open Claude", "Share directly" (old behaviour) and "Close"
-- "More …" → "Share menu (other app)" is unchanged
+- "Open Claude" now finds the Claude app on Android 11 and newer (the error "Claude app not found" is gone)
+- Updates are installed through the Android package installer session: a single "Check for updates" should be enough from now on. This applies from the next update after 0.5.1
