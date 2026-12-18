@@ -1,0 +1,31 @@
+name: Release
+# Runs when a tag "apk-v<version>" is pushed. That tag points to a commit outside every branch that holds
+# dist/eolas-<version>.apk and dist/NOTES.md (made by tools/release.sh). The workflow creates release v<version>
+# on the main commit given in dist/NOTES.md's sibling file dist/TARGET, attaches the APK and removes the helper tag.
+# No branch is involved, so GitHub shows no "Compare & pull request" hint. Runtime about 10 seconds.
+on:
+  push:
+    tags: ['apk-v*']
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls dist/eolas-*.apk | head -n 1)
+          VER=$(basename "$APK" .apk | sed 's/^eolas-//')
+          TARGET=$(cat dist/TARGET)
+          gh release delete "v$VER" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$VER" "$APK#eolas-$VER.apk" --title "Eolas $VER" --notes-file dist/NOTES.md --target "$TARGET"
+          git push origin ":refs/tags/$GITHUB_REF_NAME"

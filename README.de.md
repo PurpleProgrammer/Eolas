@@ -32,5 +32,5 @@ Die Version steht in `VERSION` (x.y.z); der Versionscode ist x·10000 + y·100 +
 
 ## Veröffentlichen (Update für die App)
 1. `VERSION` erhöhen, committen und auf `main` pushen.
-2. Die Änderungen in eine Datei schreiben und `tools/release.sh /pfad/zu/eolas.jks notes.md` ausführen. Das Skript baut die APK und legt auf GitHub das Release `v<Version>` mit der APK an (`--draft` für einen Test). Kein eigener Zweig, kein Workflow.
+2. Die Änderungen in eine Datei schreiben und `tools/release.sh /pfad/zu/eolas.jks notes.md` ausführen. Das Skript baut die APK und pusht sie in einem Hilfs-Tag `apk-v<Version>` (ein Commit ausserhalb aller Zweige); der Workflow `.github/workflows/release.yml` legt daraus das Release `v<Version>` mit der APK an und löscht den Hilfs-Tag. Kein eigener Zweig.
 3. Eolas findet das Release über «neuestes Release» beim nächsten Start oder mit «Nach Updates suchen».

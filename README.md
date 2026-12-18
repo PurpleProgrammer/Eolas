@@ -36,5 +36,5 @@ Strings live in `res/values/strings.xml` (English, default) and `res/values-de/s
 
 ## Publish (app update)
 1. Raise `VERSION`, commit and push to `main`.
-2. Write the release notes into a file and run `tools/release.sh /path/to/eolas.jks notes.md`. It builds the APK and creates the release `v<version>` on GitHub with the APK attached (`--draft` for a test). No extra branch, no workflow.
+2. Write the release notes into a file and run `tools/release.sh /path/to/eolas.jks notes.md`. It builds the APK and pushes it in a helper tag `apk-v<version>` (a commit outside all branches); the workflow `.github/workflows/release.yml` creates the release `v<version>` with the APK and deletes the helper tag. No extra branch.
 3. Eolas finds the release via "latest release" on next start or with "Check for updates".
