@@ -41,6 +41,8 @@ public class ScanActivity extends Activity {
     final List<String> backIds = new ArrayList<String>();
     String camInfo = "";
     volatile boolean busy, waitLock;
+    /** paused: finish dialog is open; stopped: book is finished, no more pictures. */
+    volatile boolean paused, stopped;
     long waitSince;
     // Zustand
     boolean auto, coverNext, isbnMode, isbnBusy;
@@ -399,11 +401,16 @@ public class ScanActivity extends Activity {
 
     void finishBook() {
         if (book.pages.isEmpty()) { Toast.makeText(this, R.string.no_pages_captured, Toast.LENGTH_SHORT).show(); return; }
+        paused = true;   // no auto shutter or voice command while the question is open
         new AlertDialog.Builder(this).setTitle(R.string.finish_title)
             .setMessage(getString(R.string.finish_msg, book.pages.size(), book.pageCount(), book.cover.length() > 0 ? getString(R.string.cover_suffix) : "", vergessen()))
             .setNegativeButton(R.string.not_yet, null)
+            .setOnDismissListener(new DialogInterface.OnDismissListener() {
+                public void onDismiss(DialogInterface d) { if (!stopped) { paused = false; stillMs = 0; } }
+            })
             .setPositiveButton(R.string.yes_btn, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
+                    stopScanning();
                     Flow.export(ScanActivity.this, book, new Runnable() { public void run() {
                         Flow.send(ScanActivity.this, book, true, new Runnable() { public void run() { finish(); } });
                     } });
@@ -413,8 +420,18 @@ public class ScanActivity extends Activity {
 
     // ---------------------------------------------------------------- Lebenszyklus
 
+    /** Book is finished: switch off camera, auto shutter and voice command for good. */
+    void stopScanning() {
+        stopped = true;
+        auto = false;
+        ui.removeCallbacks(tick);
+        if (voice != null) voice.stop();
+        closeCamera();
+    }
+
     protected void onResume() {
         super.onResume();
+        if (stopped) { finish(); return; }
         bgThread = new HandlerThread("cam");
         bgThread.start();
         bg = new Handler(bgThread.getLooper());
@@ -587,7 +604,7 @@ public class ScanActivity extends Activity {
     // ---------------------------------------------------------------- Aufnahme
 
     void capture() {
-        if (busy || sess == null || cam == null) return;
+        if (busy || paused || stopped || sess == null || cam == null) return;
         busy = true;
         shotHash = curHash;
         pendingCover = coverNext;
