@@ -330,7 +330,8 @@ public class ScanActivity extends Activity {
             "Auflösung: " + (prefs.getInt("maxMp", 13) > 20 ? "Maximum (grosse Dateien)" : "12 MP (empfohlen)"),
             "Schärfe-Schwelle: " + (int) blurThr + " (Messwert unten im Bild)",
             "Kamera wechseln (jetzt: " + camInfo + ")",
-            prefs.getBoolean("warnOn", false) ? "Hinweise im Bild: AN (ausschalten)" : "Hinweise im Bild: aus (einschalten)"};
+            prefs.getBoolean("warnOn", false) ? "Hinweise im Bild: AN (ausschalten)" : "Hinweise im Bild: aus (einschalten)",
+            "Vibration testen"};
         new AlertDialog.Builder(this).setItems(items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) { coverNext = true; updateUi(); }
@@ -341,6 +342,10 @@ public class ScanActivity extends Activity {
                     prefs.edit().putInt("maxMp", prefs.getInt("maxMp", 13) > 20 ? 13 : 60).apply();
                     closeCamera(); openCamera();
                 } else if (w == 5) thresholdDialog();
+                else if (w == 8) {
+                    boolean ok = buzz(new long[]{0, 120, 100, 120});
+                    Toast.makeText(ScanActivity.this, ok ? "Vibration ausgelöst – falls nichts zu spüren ist, ist sie im System ausgeschaltet" : "Dieses Gerät meldet keinen Vibrationsmotor", Toast.LENGTH_LONG).show();
+                }
                 else if (w == 7) { prefs.edit().putBoolean("warnOn", !prefs.getBoolean("warnOn", false)).apply(); ov.warn = new ArrayList<String>(); ov.stats = ""; ov.invalidate(); }
                 else {
                     int k = backIds.indexOf(camIdNow());
@@ -625,18 +630,31 @@ public class ScanActivity extends Activity {
     }
 
     /** Kurzer Impuls beim Auslösen. */
-    void vibrate() { buzz(new long[]{0, 35}); }
+    void vibrate() { buzz(new long[]{0, 60}); }
 
     /** Doppelter Impuls, wenn das Foto gespeichert ist. */
-    void vibrateSaved() { buzz(new long[]{0, 45, 70, 45}); }
+    void vibrateSaved() { buzz(new long[]{0, 70, 90, 70}); }
 
-    void buzz(long[] pattern) {
+    /** Vibration mit Alarm-Verwendung, damit die Systemeinstellung «Berührungsfeedback» sie nicht verschluckt. */
+    boolean buzz(long[] pattern) {
+        boolean ok = false;
         try {
             Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            if (v == null || !v.hasVibrator()) return false;
+            AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-            v.vibrate(pattern, -1, aa);
-        } catch (Exception e) { }
+            try {   // neuer Weg (Android 8+) per Reflection, da das Build-SDK älter ist
+                Class<?> ve = Class.forName("android.os.VibrationEffect");
+                Object eff = ve.getMethod("createWaveform", long[].class, int.class).invoke(null, pattern, -1);
+                v.getClass().getMethod("vibrate", ve, AudioAttributes.class).invoke(v, eff, aa);
+                ok = true;
+            } catch (Throwable t) { }
+            if (!ok) { v.vibrate(pattern, -1, aa); ok = true; }
+        } catch (Throwable e) { }
+        try {   // zusätzlich das System-Haptikmuster am Auslöser
+            btnShutter.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+        } catch (Throwable e) { }
+        return ok;
     }
 
     // ---------------------------------------------------------------- Prüfungen im Livebild

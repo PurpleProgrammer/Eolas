@@ -1,6 +1,4 @@
-Korrektur zu 0.3.0 (diese Version war fehlerhaft gebaut und wurde entfernt):
+Vibration repariert und testbar:
 
-- Haptik: kurzer Impuls beim Ausloesen, doppelter Impuls wenn das Foto gespeichert ist
-- Doppelseiten zaehlen als 2 Seiten (Anzeige "Seiten 5-6", Fotos und Seiten getrennt, auch im Manifest)
-- Vor dem Packen zeigt Eolas, was noch offen ist (Cover, Titel, Autor)
-- Umwandlung zum EPUB prueft die Vollstaendigkeit und meldet, was fehlt
+- Vibration laeuft jetzt als Alarm-Vibration (wird von der Systemeinstellung Beruehrungsfeedback nicht mehr verschluckt), staerker und mit zusaetzlichem System-Haptikmuster am Ausloeser
+- Neu: Mehr ... > Vibration testen
