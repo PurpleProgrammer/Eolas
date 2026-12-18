@@ -22,6 +22,16 @@ class PcLink {
 
     /** Entry point: find the PC, ask for the pairing code if needed, upload, then report the folder on the PC. */
     static void send(final Activity a, final Book b, final Done done) {
+        if (b.zips().isEmpty()) { Toast.makeText(a, R.string.press_finish_first, Toast.LENGTH_LONG).show(); return; }
+        // The receiver is started by hand on the PC and closes itself after each book.
+        new AlertDialog.Builder(a).setTitle(R.string.pc_start_title).setMessage(R.string.pc_start_msg)
+            .setPositiveButton(R.string.pc_start_go, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { upload(a, b, done); }
+            })
+            .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    static void upload(final Activity a, final Book b, final Done done) {
         final List<File> zips = b.zips();
         if (zips.isEmpty()) { Toast.makeText(a, R.string.press_finish_first, Toast.LENGTH_LONG).show(); return; }
         final ProgressDialog pd = new ProgressDialog(a);
@@ -48,7 +58,7 @@ class PcLink {
             a.runOnUiThread(new Runnable() { public void run() {
                 pd.dismiss();
                 if (a.isFinishing()) return;
-                if (nc) askCode(a, new Runnable() { public void run() { send(a, b, done); } });
+                if (nc) askCode(a, new Runnable() { public void run() { upload(a, b, done); } });
                 else if (er != null) failed(a, b, er, done);
                 else done.ok(pa);
             } });
@@ -61,10 +71,10 @@ class PcLink {
         new AlertDialog.Builder(a).setTitle(R.string.pc_failed_title)
             .setMessage(a.getString(R.string.pc_failed_msg, err))
             .setPositiveButton(R.string.pc_retry, new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int w) { send(a, b, done); }
+                public void onClick(DialogInterface d, int w) { upload(a, b, done); }
             })
             .setNeutralButton(R.string.pc_enter_ip, new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int w) { askIp(a, new Runnable() { public void run() { send(a, b, done); } }); }
+                public void onClick(DialogInterface d, int w) { askIp(a, new Runnable() { public void run() { upload(a, b, done); } }); }
             })
             .setNegativeButton(R.string.close_btn, null).show();
     }
