@@ -40,11 +40,12 @@ class Flow {
     static String prompt(Book b, int parts) {
         return "Bitte erstelle aus diesem Buch-Scan ein EPUB.\n"
             + "Buch: " + b.title + (b.author.length() > 0 ? " von " + b.author : "")
-            + " (" + b.pages.size() + " Fotos, " + parts + " Zip-Teil" + (parts == 1 ? "" : "e") + ").\n"
+            + " (" + b.pages.size() + " Fotos mit " + b.pageCount() + " Buchseiten, " + parts + " Zip-Teil" + (parts == 1 ? "" : "e") + ").\n"
             + "Reihenfolge, Titel, Autor, Sprache, Cover und Seitentypen stehen in der manifest.json jedes Teils "
             + "(mode spread = Doppelseite, single = Einzelseite; type illustration = als Bild einbetten).\n"
             + "Ablauf: Fotos entzerren, OCR mit Tesseract in der Sprache aus dem Manifest, Kopfzeilen und Seitenzahlen entfernen, "
             + "Absätze und Kapitel erkennen, Illustrationen und Cover einbetten, EPUB 3 bauen und mit epubcheck prüfen. "
+            + "Prüfe dabei, ob alle Seiten vorhanden sind (Zip-Teile komplett, Seitenzahlen lückenlos, Cover da), und sag mir ausdrücklich, was fehlt oder vergessen wurde. "
             + "Gib mir das EPUB und einen Prüfbericht mit unsicheren Stellen zurück.";
     }
 

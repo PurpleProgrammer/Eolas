@@ -239,9 +239,70 @@ def norm_key(t):
     return re.sub(r'[^a-zäöüß]', '', t.lower())
 
 
+def entry_pos(name, photo_pos, fallback):
+    base = name.split(' (')[0]
+    if base not in photo_pos:
+        return fallback
+    start, typ = photo_pos[base]
+    return start + (1 if name.endswith('(rechts)') else 0)
+
+
+def pnum_of(t):
+    d = re.sub(r'\D', '', t)
+    return int(d) if d and len(d) <= 4 else None
+
+
+def completeness(pages, man, n_zips, missing, skipped_blank, has_cover):
+    """Prueft, ob alles gescannt wurde. Liefert Liste von Meldungen (INFO = nur Hinweis)."""
+    out = []
+    parts = man.get('parts')
+    if parts and n_zips < parts:
+        out.append('Es fehlen Zip-Teile: %d von %d gefunden. Das EPUB ist unvollstaendig, bitte alle Teile mitschicken.' % (n_zips, parts))
+    if missing:
+        out.append('%d Foto(s) laut Manifest fehlen: %s' % (len(missing), ', '.join(missing[:8]) + (' ...' if len(missing) > 8 else '')))
+    if not has_cover:
+        out.append('Kein Cover vorhanden (Cover aufnehmen oder ISBN scannen).')
+    seq = [(p['pos'], p['pnum'], p['name']) for p in pages if p.get('pnum') and 0 < p['pnum'] < 3000 and 'pos' in p]
+    if len(seq) >= 3:
+        offs = [(pos, n - pos, name, n) for pos, n, name in seq]
+        k = 1
+        last = offs[0]
+        while k < len(offs):
+            cur = offs[k]
+            nxt = offs[k + 1] if k + 1 < len(offs) else None
+            if cur[1] == last[1]:
+                last = cur
+            elif nxt is not None and nxt[1] == cur[1] and abs(cur[1] - last[1]) <= 60:
+                delta = cur[1] - last[1]
+                if delta > 0:
+                    out.append('Seiten fehlen vermutlich: zwischen Seite %d (%s) und Seite %d (%s) fehlen %d Seite(n).' % (last[3], last[2], cur[3], cur[2], delta))
+                else:
+                    out.append('Seitenzahlen doppelt oder nicht in Reihenfolge: Seite %d (%s) folgt auf Seite %d (%s).' % (cur[3], cur[2], last[3], last[2]))
+                last = cur
+            k += 1
+        out.append('INFO Seitenzahlen erkannt von %d bis %d (%d Seiten mit Zahl).' % (seq[0][1], seq[-1][1], len(seq)))
+    else:
+        out.append('INFO Zu wenige Seitenzahlen erkannt, Lueckenpruefung ueber Seitenzahlen nicht moeglich.')
+    wc = [(p['name'], sum(len(l['text'].split()) for l in p['lines'])) for p in pages if not p.get('image')]
+    if wc:
+        med = statistics.median(c for _, c in wc)
+        thin = [n for n, c in wc if med and c < 0.25 * med]
+        if thin:
+            out.append('Seiten mit auffaellig wenig Text (leer, vom Finger verdeckt oder unscharf?): ' + ', '.join(thin[:10]) + (' ...' if len(thin) > 10 else ''))
+    if skipped_blank:
+        out.append('INFO %d Foto(s) vom Typ "Leer" wurden uebersprungen.' % skipped_blank)
+    return out
+
+
 def remove_furniture(pages):
     """Kopfzeilen (wiederholt) und Seitenzahlen entfernen."""
     n = len(pages)
+    for p in pages:     # Seitenzahl vor dem Aufraeumen merken (auch unsichere Erkennung), fuer die Vollstaendigkeitspruefung
+        cand = [l for l in p['lines'] if l['top'] < 0.12 * p['H'] or l['top'] > 0.85 * p['H']]
+        for l in cand[-2:] + cand[:2]:
+            m = re.fullmatch(r'\W*[A-Za-z]?\s*(\d{1,4})\s*[A-Za-z]?\W*', l['text'].strip())
+            if m:
+                p['pnum'] = int(m.group(1)); break
     for p in pages:
         p['lines'] = [l for l in p['lines'] if not (l['conf'] < 50 or (l['conf'] < 60 and len(l['text']) < 8))]
     firsts = []
@@ -271,8 +332,10 @@ def remove_furniture(pages):
     for p in pages:
         L = [l for l in p['lines'] if not (l['conf'] < 60 and len(l['text']) < 8)]
         if L and num.match(L[0]['text'].strip()) and L[0]['top'] < 0.3 * p['H'] and re.search(r'\d', L[0]['text']):
+            p['pnum'] = pnum_of(L[0]['text'])
             L = L[1:]
         if L and num.match(L[-1]['text'].strip()) and re.search(r'\d', L[-1]['text']):
+            p['pnum'] = pnum_of(L[-1]['text'])
             L = L[:-1]
         p['lines'] = L
 
@@ -495,8 +558,11 @@ def write_epub(out, title, author, lang_code, chapters, cover_bytes, isbn=''):
 
 
 # ---------------------------------------------------------------- Pruefbericht
-def make_report(path, pages, blocks, spell, report):
+def make_report(path, pages, blocks, spell, report, checks=None):
     out = ['PRUEFBERICHT  (%s)' % datetime.datetime.now().strftime('%d.%m.%Y %H:%M'), '']
+    out.append('VOLLSTAENDIGKEIT')
+    out += ['  - ' + c for c in (checks or [])] or ['  (nichts Auffaelliges)']
+    out.append('')
     wc = [sum(len(l['text'].split()) for l in p['lines']) for p in pages]
     med = statistics.median(wc) if wc else 0
     sus = [p['name'] for p, c in zip(pages, wc) if med and c < 0.35 * med]
@@ -566,15 +632,25 @@ def main():
     if os.path.exists(mp):
         import json
         man = json.load(open(mp, encoding='utf-8'))
-        log('Manifest: %s, %s Seiten, %s Teil(e)' % (man.get('title'), man.get('pages_total'), man.get('parts')))
+        log('Manifest: %s, %s Fotos, %s Teil(e)' % (man.get('title'), man.get('photos_total') or len(man.get('pages', [])), man.get('parts')))
     types = {}
     files = []
+    missing = []
+    photo_pos = {}     # Foto -> (Startposition in Buchseiten, Typ)
+    pos_cursor = 1
+    skipped_blank = 0
     if man.get('pages'):
         for pg in sorted(man['pages'], key=lambda q: q['n']):
             fp = os.path.join(folder, pg['file'])
+            w = pg.get('book_pages') or (2 if pg.get('mode') == 'spread' else 1)
+            photo_pos[pg['file']] = (pos_cursor, pg.get('type', 'text'))
+            pos_cursor += w
+            if pg.get('type') == 'blank':
+                skipped_blank += 1
             if os.path.exists(fp):
                 files.append(fp); types[pg['file']] = pg.get('type', 'text')
             else:
+                missing.append(pg['file'])
                 log('Hinweis: Datei fehlt (Zip-Teil nicht dabei?):', pg['file'])
     else:
         files = sorted(os.path.join(folder, f) for f in os.listdir(folder)
@@ -618,12 +694,12 @@ def main():
     with tempfile.TemporaryDirectory(dir=tdir) as tmp:
         for i, (name, img, typ, imgbytes) in enumerate(prepared, 1):
             if imgbytes is not None:
-                pages.append(dict(name=name, W=1, H=1, lines=[], image=imgbytes))
+                pages.append(dict(name=name, W=1, H=1, lines=[], image=imgbytes, pos=entry_pos(name, photo_pos, len(pages) + 1)))
                 log('   Seite %d/%d  %s  (Illustration)' % (i, len(prepared), name))
                 continue
             H, W = img.shape
             lines = ocr_lines(img, tess, lang, tmp)
-            pages.append(dict(name=name, W=W, H=H, lines=lines))
+            pages.append(dict(name=name, W=W, H=H, lines=lines, pos=entry_pos(name, photo_pos, len(pages) + 1)))
             log('   Seite %d/%d  %s  (%d Zeilen)' % (i, len(prepared), name, len(lines)))
     log('3/3 EPUB bauen ...')
     remove_furniture(pages)
@@ -633,10 +709,17 @@ def main():
     cover_bytes = crop_cover(cover) if cover else None
     write_epub(out, title, author, code, chapters, cover_bytes, isbn)
     rep = os.path.splitext(out)[0] + ' - Pruefbericht.txt'
-    make_report(rep, pages, blocks, spell, report)
+    checks = completeness(pages, man, len(zips) if zips else 1, missing, skipped_blank, cover is not None)
+    make_report(rep, pages, blocks, spell, report, checks)
     log('\nFertig:  ' + out)
     log('Bericht: ' + rep)
     log('Kapitel: ' + ', '.join(c['title'] for c in chapters))
+    log('\nVOLLSTAENDIGKEIT:')
+    prob = [c for c in checks if not c.startswith('INFO')]
+    for c in checks:
+        log('  ' + ('ACHTUNG: ' if c in prob else '') + c)
+    if not prob:
+        log('  Nichts Auffaelliges.')
     shutil.rmtree(work, ignore_errors=True)
 
 

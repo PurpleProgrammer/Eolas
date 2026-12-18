@@ -63,7 +63,8 @@ class Exporter {
         j.put("isbn", b.isbn);
         j.put("created", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(new Date(b.created)));
         j.put("part", k + 1); j.put("parts", parts.size());
-        j.put("pages_total", b.pages.size());
+        j.put("photos_total", b.pages.size());
+        j.put("pages_total", b.pageCount());   // Buchseiten (Doppelseite = 2)
         j.put("default_mode", b.spread ? "spread" : "single");
         if (b.cover.length() > 0) {
             j.put("cover", "cover.jpg");
@@ -78,6 +79,7 @@ class Exporter {
                 o.put("file", String.format(Locale.US, "%04d.jpg", i + 1));
                 o.put("type", b.pages.get(i).type);
                 o.put("mode", b.pages.get(i).mode);   // spread = Doppelseite, single = Einzelseite
+                o.put("book_pages", b.pages.get(i).mode.equals("spread") ? 2 : 1);
                 o.put("part", p + 1);
                 a.put(o);
             }

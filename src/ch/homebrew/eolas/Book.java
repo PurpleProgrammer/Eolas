@@ -110,6 +110,13 @@ class Book {
         } catch (Exception e) { /* Metadaten sind best effort */ }
     }
 
+    /** Buchseiten: eine Doppelseitenaufnahme zählt als 2, eine Einzelseite als 1. */
+    int pageCount() {
+        int n = 0;
+        for (Page p : pages) n += p.mode.equals("spread") ? 2 : 1;
+        return n;
+    }
+
     String nextName() {
         int max = 0;
         for (Page p : pages) {
