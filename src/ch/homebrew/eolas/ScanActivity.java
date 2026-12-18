@@ -393,8 +393,7 @@ public class ScanActivity extends Activity {
             .setPositiveButton(R.string.yes_btn, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     Flow.export(ScanActivity.this, book, new Runnable() { public void run() {
-                        Flow.send(ScanActivity.this, book, true);
-                        finish();
+                        Flow.send(ScanActivity.this, book, true, new Runnable() { public void run() { finish(); } });
                     } });
                 }
             }).show();
