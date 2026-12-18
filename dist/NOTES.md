@@ -1,4 +1,5 @@
 Changes:
 
-- "Send to PC" now packs the original photos in full resolution and JPEG quality. Books that were packed as shrunken copies are repacked automatically before sending
-- "More …" → "Share menu" (upload to Claude) still uses the shrunken copies below 28 MB per part
+- New look: two designs, each light and dark – Celtic Editorial (default) and Digital Scriptorium. "More …" → "Design" or tap the logo to choose; "like the system" follows the phone's dark mode
+- New app icon
+- Buttons, cards, dialogs, input fields and progress bars use the new colours; scanning, packing and sending work as before
