@@ -154,7 +154,7 @@ public class ScanActivity extends Activity {
         root.addView(panelScroll, new LinearLayout.LayoutParams(Util.dp(this, 168), -1));
         panelScroll.setBackgroundColor(0xFF1A1A1A);
 
-        btnShutter = Util.button(this, "AUFNAHME", 0xFF2E7D32);
+        btnShutter = Util.button(this, getString(R.string.shutter), 0xFF2E7D32);
         btnShutter.setTextSize(18);
         panel.addView(btnShutter, Util.lp(this, -1, Util.dp(this, 68), 3));
         btnShutter.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { capture(); } });
@@ -175,16 +175,16 @@ public class ScanActivity extends Activity {
         btnAuto = Util.button(this, "", 0xFF455A64);
         panel.addView(btnAuto, Util.lp(this, -1, -2, 2));
         btnAuto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { auto = !auto; stillMs = 0; updateUi(); } });
-        Button pagesBtn = Util.button(this, "Seiten ansehen", 0xFF455A64);
+        Button pagesBtn = Util.button(this, getString(R.string.btn_view_pages), 0xFF455A64);
         panel.addView(pagesBtn, Util.lp(this, -1, -2, 2));
         pagesBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showPages(); } });
-        Button del = Util.button(this, "Letzte löschen", 0xFFB71C1C);
+        Button del = Util.button(this, getString(R.string.btn_delete_last), 0xFFB71C1C);
         panel.addView(del, Util.lp(this, -1, -2, 2));
         del.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { deleteLast(); } });
-        Button more = Util.button(this, "Mehr …", 0xFF455A64);
+        Button more = Util.button(this, getString(R.string.btn_more), 0xFF455A64);
         panel.addView(more, Util.lp(this, -1, -2, 2));
         more.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { menu(); } });
-        Button done = Util.button(this, "Buch fertig", 0xFF6A1B9A);
+        Button done = Util.button(this, getString(R.string.btn_finish_book), 0xFF6A1B9A);
         panel.addView(done, Util.lp(this, -1, -2, 2));
         done.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finishBook(); } });
         for (int k = 0; k < panel.getChildCount(); k++) {
@@ -239,16 +239,17 @@ public class ScanActivity extends Activity {
     }
 
     void updateUi() {
-        btnType.setText("Typ: " + Book.TYPE_LABELS[typeIdx]);
-        btnMode.setText(book.spread ? "Doppelseite" : "Einzelseite");
-        btnAuto.setText(auto ? "Auto: AN" : "Auto: aus");
-        btnShutter.setText(coverNext ? "COVER\naufnehmen" : "AUFNAHME");
+        btnType.setText(getString(R.string.type_label, Book.labels(this)[typeIdx]));
+        btnMode.setText(book.spread ? R.string.mode_spread : R.string.mode_single);
+        btnAuto.setText(auto ? R.string.auto_on : R.string.auto_off);
+        btnShutter.setText(coverNext ? R.string.shutter_cover : R.string.shutter);
         int nb = book.pageCount();
-        String c = book.title + " · " + (coverNext ? "Cover" : (book.spread ? "Seiten " + (nb + 1) + "–" + (nb + 2) : "Seite " + (nb + 1)));
+        String c = book.title + " · " + (coverNext ? getString(R.string.cover_word)
+            : (book.spread ? getString(R.string.pages_range, nb + 1, nb + 2) : getString(R.string.page_single, nb + 1)));
         ov.count = c;
-        info.setText(book.pages.size() + " Fotos · " + book.pageCount() + " Seiten" + (book.cover.length() > 0 ? " + Cover" : ""));
-        if (isbnMode) ov.banner = "ISBN: Barcode (Buchrückseite) in den Rahmen halten";
-        else if (coverNext) ov.banner = "Cover: Buch flach hinlegen, ganze Vorderseite aufnehmen";
+        info.setText(getString(R.string.info_line, book.pages.size(), book.pageCount(), book.cover.length() > 0 ? getString(R.string.cover_suffix) : ""));
+        if (isbnMode) ov.banner = getString(R.string.banner_isbn);
+        else if (coverNext) ov.banner = getString(R.string.banner_cover);
         else ov.banner = "";
         ov.invalidate();
     }
@@ -261,8 +262,8 @@ public class ScanActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         final HorizontalScrollView hs2 = new HorizontalScrollView(this);
         hs2.addView(row);
-        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle(book.pages.size() + " Fotos (" + book.pageCount() + " Seiten) – tippen zum Ändern oder Löschen")
-            .setView(hs2).setPositiveButton("Schliessen", null).create();
+        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle(getString(R.string.pages_dialog_title, book.pages.size(), book.pageCount()))
+            .setView(hs2).setPositiveButton(R.string.close, null).create();
         fillThumbs(row, dlg);
         dlg.show();
         hs2.post(new Runnable() { public void run() { hs2.fullScroll(View.FOCUS_RIGHT); } });
@@ -296,11 +297,11 @@ public class ScanActivity extends Activity {
 
     void pageDialog(final int idx) {
         final Book.Page pg = book.pages.get(idx);
-        new AlertDialog.Builder(this).setTitle("Seite " + (idx + 1) + " · " + book.typeLabel(pg.type))
-            .setItems(new String[]{"Typ ändern", "Löschen"}, new DialogInterface.OnClickListener() {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.photo_dialog_title, idx + 1, book.typeLabel(this, pg.type)))
+            .setItems(new String[]{getString(R.string.change_type), getString(R.string.delete)}, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     if (w == 0) {
-                        new AlertDialog.Builder(ScanActivity.this).setTitle("Seitentyp").setItems(Book.TYPE_LABELS, new DialogInterface.OnClickListener() {
+                        new AlertDialog.Builder(ScanActivity.this).setTitle(R.string.page_type_title).setItems(Book.labels(ScanActivity.this), new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d2, int k) { pg.type = Book.TYPES[k]; book.save(); }
                         }).show();
                     } else {
@@ -319,19 +320,19 @@ public class ScanActivity extends Activity {
         thumbCache.remove(pg.file);
         book.pages.remove(book.pages.size() - 1);
         book.save(); lastHash = null;
-        Toast.makeText(this, "Letzte Seite gelöscht – neu aufnehmen", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.last_deleted, Toast.LENGTH_SHORT).show();
         updateUi(); refreshThumbs();
     }
 
     void menu() {
         final String[] items = {
-            "Cover aufnehmen", "ISBN-Barcode scannen", "Buchdaten bearbeiten",
-            torch ? "Taschenlampe aus" : "Taschenlampe an",
-            "Auflösung: " + (prefs.getInt("maxMp", 13) > 20 ? "Maximum (grosse Dateien)" : "12 MP (empfohlen)"),
-            "Schärfe-Schwelle: " + (int) blurThr + " (Messwert unten im Bild)",
-            "Kamera wechseln (jetzt: " + camInfo + ")",
-            prefs.getBoolean("warnOn", false) ? "Hinweise im Bild: AN (ausschalten)" : "Hinweise im Bild: aus (einschalten)",
-            "Vibration testen"};
+            getString(R.string.menu_cover), getString(R.string.menu_isbn), getString(R.string.menu_data),
+            getString(torch ? R.string.torch_off : R.string.torch_on),
+            getString(R.string.res_label, getString(prefs.getInt("maxMp", 13) > 20 ? R.string.res_max : R.string.res_12)),
+            getString(R.string.threshold_item, (int) blurThr),
+            getString(R.string.camera_item, camInfo),
+            getString(prefs.getBoolean("warnOn", false) ? R.string.hints_on : R.string.hints_off),
+            getString(R.string.vib_test)};
         new AlertDialog.Builder(this).setItems(items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) { coverNext = true; updateUi(); }
@@ -344,7 +345,7 @@ public class ScanActivity extends Activity {
                 } else if (w == 5) thresholdDialog();
                 else if (w == 8) {
                     boolean ok = buzz(new long[]{0, 120, 100, 120});
-                    Toast.makeText(ScanActivity.this, ok ? "Vibration ausgelöst – falls nichts zu spüren ist, ist sie im System ausgeschaltet" : "Dieses Gerät meldet keinen Vibrationsmotor", Toast.LENGTH_LONG).show();
+                    Toast.makeText(ScanActivity.this, ok ? R.string.vib_ok : R.string.vib_none, Toast.LENGTH_LONG).show();
                 }
                 else if (w == 7) { prefs.edit().putBoolean("warnOn", !prefs.getBoolean("warnOn", false)).apply(); ov.warn = new ArrayList<String>(); ov.stats = ""; ov.invalidate(); }
                 else {
@@ -358,36 +359,38 @@ public class ScanActivity extends Activity {
         }).show();
     }
 
-    String camIdNow() { String w = prefs.getString("camId", ""); return backIds.contains(w) ? w : (camInfo.startsWith("Kamera ") ? camInfo.substring(7).split(" ")[0] : ""); }
+    String camIdCur = "";
+
+    String camIdNow() { return camIdCur; }
 
     void thresholdDialog() {
         final EditText e = new EditText(this);
         e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         e.setText(String.valueOf((int) blurThr));
-        new AlertDialog.Builder(this).setTitle("Unschärfe-Warnung unter Messwert (höher = strenger)").setView(e)
-            .setPositiveButton("OK", new DialogInterface.OnClickListener() {
+        new AlertDialog.Builder(this).setTitle(R.string.threshold_title).setView(e)
+            .setPositiveButton(R.string.ok, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     try { blurThr = Float.parseFloat(e.getText().toString()); prefs.edit().putFloat("blurThr", blurThr).apply(); } catch (Exception x) { }
                 }
-            }).setNegativeButton("Abbrechen", null).show();
+            }).setNegativeButton(R.string.cancel, null).show();
     }
 
     /** Einfache Kontrolle vor dem Packen: was fehlt noch? */
     String vergessen() {
         StringBuilder sb = new StringBuilder();
-        if (book.cover.length() == 0) sb.append("\n• Cover fehlt (Mehr … → Cover aufnehmen oder ISBN scannen)");
-        if (book.title.equals("Neues Buch") || book.title.equals("Unbenannt")) sb.append("\n• Titel ist noch nicht gesetzt");
-        if (book.author.length() == 0) sb.append("\n• Autor fehlt");
-        if (book.pages.size() < 3) sb.append("\n• nur " + book.pages.size() + " Foto(s) aufgenommen");
-        return sb.length() == 0 ? "Nichts Auffälliges." : "Noch offen:" + sb;
+        if (book.cover.length() == 0) sb.append("\n").append(getString(R.string.missing_cover));
+        if (book.title.equals(getString(R.string.default_title)) || book.title.equals(getString(R.string.untitled))) sb.append("\n").append(getString(R.string.missing_title));
+        if (book.author.length() == 0) sb.append("\n").append(getString(R.string.missing_author));
+        if (book.pages.size() < 3) sb.append("\n").append(getString(R.string.few_photos, book.pages.size()));
+        return sb.length() == 0 ? getString(R.string.nothing_odd) : getString(R.string.still_open) + sb;
     }
 
     void finishBook() {
-        if (book.pages.isEmpty()) { Toast.makeText(this, "Noch keine Seiten aufgenommen", Toast.LENGTH_SHORT).show(); return; }
-        new AlertDialog.Builder(this).setTitle("Buch fertig gescannt?")
-            .setMessage(book.pages.size() + " Fotos = " + book.pageCount() + " Buchseiten" + (book.cover.length() > 0 ? " + Cover" : "") + ".\n" + vergessen() + "\nZip-Pakete erstellen und an Claude senden?")
-            .setNegativeButton("Noch nicht", null)
-            .setPositiveButton("Ja", new DialogInterface.OnClickListener() {
+        if (book.pages.isEmpty()) { Toast.makeText(this, R.string.no_pages_captured, Toast.LENGTH_SHORT).show(); return; }
+        new AlertDialog.Builder(this).setTitle(R.string.finish_title)
+            .setMessage(getString(R.string.finish_msg, book.pages.size(), book.pageCount(), book.cover.length() > 0 ? getString(R.string.cover_suffix) : "", vergessen()))
+            .setNegativeButton(R.string.not_yet, null)
+            .setPositiveButton(R.string.yes_btn, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     Flow.export(ScanActivity.this, book, new Runnable() { public void run() {
                         Flow.send(ScanActivity.this, book, true);
@@ -417,7 +420,7 @@ public class ScanActivity extends Activity {
 
     public void onRequestPermissionsResult(int rc, String[] p, int[] r) {
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) { if (tv.isAvailable()) openCamera(); }
-        else { Toast.makeText(this, "Ohne Kamerazugriff geht es nicht", Toast.LENGTH_LONG).show(); finish(); }
+        else { Toast.makeText(this, R.string.camera_denied, Toast.LENGTH_LONG).show(); finish(); }
     }
 
     public boolean onKeyDown(int k, KeyEvent e) {
@@ -465,7 +468,7 @@ public class ScanActivity extends Activity {
             String want = prefs.getString("camId", "");
             id = backIds.contains(want) ? want : bestId;
             if (id != null) chars = cm.getCameraCharacteristics(id);
-            if (id == null) { Toast.makeText(this, "Keine Rückkamera gefunden", Toast.LENGTH_LONG).show(); return; }
+            if (id == null) { Toast.makeText(this, R.string.no_back_camera, Toast.LENGTH_LONG).show(); return; }
             sensorOri = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
             int[] afm = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
             hasAF = false;
@@ -481,7 +484,8 @@ public class ScanActivity extends Activity {
             if (prevSize == null) prevSize = pick(map.getOutputSizes(SurfaceTexture.class), 1e9, ratio, true, 1600);
             if (prevSize == null) prevSize = map.getOutputSizes(SurfaceTexture.class)[0];
             float[] fl = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
-            camInfo = "Kamera " + id + (fl != null && fl.length > 0 ? String.format(Locale.US, " (%.1f mm)", fl[0]) : "");
+            camIdCur = id;
+            camInfo = getString(R.string.camera_word, id) + (fl != null && fl.length > 0 ? String.format(Locale.US, " (%.1f mm)", fl[0]) : "");
             opening = true;
             cm.openCamera(id, new CameraDevice.StateCallback() {
                 public void onOpened(CameraDevice c) { cam = c; opening = false; ui.post(new Runnable() { public void run() { applyTransform(); } }); startPreview(); }
@@ -490,7 +494,7 @@ public class ScanActivity extends Activity {
             }, bg);
         } catch (Exception e) {
             opening = false;
-            Toast.makeText(this, "Kamera: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_camera, String.valueOf(e)), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -510,11 +514,11 @@ public class ScanActivity extends Activity {
                         prevB = cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                         prevB.addTarget(ps);
                         applyRepeating();
-                    } catch (Exception e) { toast("Vorschau: " + e); }
+                    } catch (Exception e) { toast(getString(R.string.err_preview, String.valueOf(e))); }
                 }
-                public void onConfigureFailed(CameraCaptureSession s) { toast("Kamera-Sitzung fehlgeschlagen"); }
+                public void onConfigureFailed(CameraCaptureSession s) { toast(getString(R.string.err_session)); }
             }, bg);
-        } catch (Exception e) { toast("Vorschau: " + e); }
+        } catch (Exception e) { toast(getString(R.string.err_preview, String.valueOf(e))); }
     }
 
     void applyRepeating() {
@@ -581,9 +585,9 @@ public class ScanActivity extends Activity {
             sb.set(CaptureRequest.JPEG_QUALITY, (byte) 95);
             sess.capture(sb.build(), new CameraCaptureSession.CaptureCallback() {
                 public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) { unlockFocus(); }
-                public void onCaptureFailed(CameraCaptureSession s, CaptureRequest r, CaptureFailure f) { busy = false; toast("Aufnahme fehlgeschlagen"); }
+                public void onCaptureFailed(CameraCaptureSession s, CaptureRequest r, CaptureFailure f) { busy = false; toast(getString(R.string.err_capture_failed)); }
             }, bg);
-        } catch (Exception e) { busy = false; toast("Aufnahme: " + e); }
+        } catch (Exception e) { busy = false; toast(getString(R.string.err_capture, String.valueOf(e))); }
     }
 
     void unlockFocus() {
@@ -624,7 +628,7 @@ public class ScanActivity extends Activity {
                 updateUi();
                 refreshThumbs();
             } });
-        } catch (Exception e) { busy = false; toast("Speichern: " + e); }
+        } catch (Exception e) { busy = false; toast(getString(R.string.err_saving, String.valueOf(e))); }
         finally { if (img != null) img.close(); }
     }
 
@@ -686,11 +690,11 @@ public class ScanActivity extends Activity {
         boolean warnOn = prefs.getBoolean("warnOn", false);
         List<String> w = new ArrayList<String>();
         if (warnOn) {
-            if (r.dark) w.add("Zu dunkel");
-            if (r.finger) w.add("Finger im Bild?");
-            if (r.cut) w.add("Rand abgeschnitten?");
-            if (stillMs >= 500 && r.sharp < blurThr) w.add("Unscharf?");
-            ov.stats = String.format(Locale.US, "Schärfe %d (Schwelle %d) · Licht %d", (int) r.sharp, (int) blurThr, (int) r.bright);
+            if (r.dark) w.add(getString(R.string.warn_dark));
+            if (r.finger) w.add(getString(R.string.warn_finger));
+            if (r.cut) w.add(getString(R.string.warn_cut));
+            if (stillMs >= 500 && r.sharp < blurThr) w.add(getString(R.string.warn_blur));
+            ov.stats = getString(R.string.stats_line, (int) r.sharp, (int) blurThr, (int) r.bright);
         } else ov.stats = "";
         ov.warn = w;
         ov.invalidate();
@@ -700,7 +704,7 @@ public class ScanActivity extends Activity {
 
     void onIsbn(final String code) {
         book.isbn = code; book.save();
-        Toast.makeText(this, "ISBN " + code + " gelesen – suche Titel …", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.isbn_read, code), Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() { public void run() {
             final Isbn.Meta m = Isbn.lookup(code);
             if (m.title.length() > 0) {
@@ -712,7 +716,7 @@ public class ScanActivity extends Activity {
                 book.save();
             }
             ui.post(new Runnable() { public void run() {
-                if (m.title.length() == 0) Toast.makeText(ScanActivity.this, "Keine Online-Daten gefunden – bitte von Hand ergänzen", Toast.LENGTH_LONG).show();
+                if (m.title.length() == 0) Toast.makeText(ScanActivity.this, R.string.no_online_data, Toast.LENGTH_LONG).show();
                 BookDialog.show(ScanActivity.this, book, false, new Runnable() { public void run() { updateUi(); } });
             } });
         } }).start();

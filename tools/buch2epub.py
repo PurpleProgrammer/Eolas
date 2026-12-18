@@ -22,6 +22,13 @@ SPELL_LANG = {'eng': 'en', 'deu': 'de', 'fra': 'fr', 'ita': 'it', 'spa': 'es', '
 SMALL = {'of', 'the', 'and', 'a', 'an', 'in', 'on', 'to', 'for', 'at', 'by', 'with', 'or', 'der', 'die', 'das', 'und', 'von', 'im', 'in', 'am', 'zu', 'de', 'la', 'le', 'et'}
 
 
+UI = 'en'      # Sprache der Meldungen: 'en' (Standard) oder 'de' (--ui de)
+
+
+def tr(de, en):
+    return de if UI == 'de' else en
+
+
 def log(*a):
     print(*a, flush=True)
 
@@ -187,7 +194,7 @@ def prepare_pages(files, clean_scans, types=None):
                 try:
                     n = dewarp(straighten(n), anchor)
                 except Exception as e:
-                    log('   Hinweis: Entzerren fehlgeschlagen bei', name, '-', e)
+                    log(tr('   Hinweis: Entzerren fehlgeschlagen bei', '   Note: straightening failed for'), name, '-', e)
             out.append((name, n, typ, None))
     return out
 
@@ -202,7 +209,7 @@ def find_tesseract():
               os.path.expandvars(r'%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe')):
         if os.path.exists(p):
             return p
-    sys.exit('Tesseract wurde nicht gefunden. Installation: winget install -e --id UB-Mannheim.TesseractOCR')
+    sys.exit(tr('Tesseract wurde nicht gefunden. Installation: winget install -e --id UB-Mannheim.TesseractOCR', 'Tesseract not found. Install it with: winget install -e --id UB-Mannheim.TesseractOCR'))
 
 
 def ocr_lines(img, tess, lang, tmp):
@@ -257,11 +264,11 @@ def completeness(pages, man, n_zips, missing, skipped_blank, has_cover):
     out = []
     parts = man.get('parts')
     if parts and n_zips < parts:
-        out.append('Es fehlen Zip-Teile: %d von %d gefunden. Das EPUB ist unvollstaendig, bitte alle Teile mitschicken.' % (n_zips, parts))
+        out.append(tr('Es fehlen Zip-Teile: %d von %d gefunden. Das EPUB ist unvollstaendig, bitte alle Teile mitschicken.', 'Zip parts missing: found %d of %d. The EPUB is incomplete, please include all parts.') % (n_zips, parts))
     if missing:
-        out.append('%d Foto(s) laut Manifest fehlen: %s' % (len(missing), ', '.join(missing[:8]) + (' ...' if len(missing) > 8 else '')))
+        out.append(tr('%d Foto(s) laut Manifest fehlen: %s', '%d photo(s) listed in the manifest are missing: %s') % (len(missing), ', '.join(missing[:8]) + (' ...' if len(missing) > 8 else '')))
     if not has_cover:
-        out.append('Kein Cover vorhanden (Cover aufnehmen oder ISBN scannen).')
+        out.append(tr('Kein Cover vorhanden (Cover aufnehmen oder ISBN scannen).', 'No cover present (capture a cover or scan the ISBN).'))
     seq = [(p['pos'], p['pnum'], p['name']) for p in pages if p.get('pnum') and 0 < p['pnum'] < 3000 and 'pos' in p]
     if len(seq) >= 3:
         offs = [(pos, n - pos, name, n) for pos, n, name in seq]
@@ -275,22 +282,22 @@ def completeness(pages, man, n_zips, missing, skipped_blank, has_cover):
             elif nxt is not None and nxt[1] == cur[1] and abs(cur[1] - last[1]) <= 60:
                 delta = cur[1] - last[1]
                 if delta > 0:
-                    out.append('Seiten fehlen vermutlich: zwischen Seite %d (%s) und Seite %d (%s) fehlen %d Seite(n).' % (last[3], last[2], cur[3], cur[2], delta))
+                    out.append(tr('Seiten fehlen vermutlich: zwischen Seite %d (%s) und Seite %d (%s) fehlen %d Seite(n).', 'Pages probably missing: between page %d (%s) and page %d (%s) %d page(s) are missing.') % (last[3], last[2], cur[3], cur[2], delta))
                 else:
-                    out.append('Seitenzahlen doppelt oder nicht in Reihenfolge: Seite %d (%s) folgt auf Seite %d (%s).' % (cur[3], cur[2], last[3], last[2]))
+                    out.append(tr('Seitenzahlen doppelt oder nicht in Reihenfolge: Seite %d (%s) folgt auf Seite %d (%s).', 'Page numbers duplicated or out of order: page %d (%s) follows page %d (%s).') % (cur[3], cur[2], last[3], last[2]))
                 last = cur
             k += 1
-        out.append('INFO Seitenzahlen erkannt von %d bis %d (%d Seiten mit Zahl).' % (seq[0][1], seq[-1][1], len(seq)))
+        out.append(tr('INFO Seitenzahlen erkannt von %d bis %d (%d Seiten mit Zahl).', 'INFO Page numbers detected from %d to %d (%d pages with a number).') % (seq[0][1], seq[-1][1], len(seq)))
     else:
-        out.append('INFO Zu wenige Seitenzahlen erkannt, Lueckenpruefung ueber Seitenzahlen nicht moeglich.')
+        out.append(tr('INFO Zu wenige Seitenzahlen erkannt, Lueckenpruefung ueber Seitenzahlen nicht moeglich.', 'INFO Too few page numbers detected, gap check by page numbers is not possible.'))
     wc = [(p['name'], sum(len(l['text'].split()) for l in p['lines'])) for p in pages if not p.get('image')]
     if wc:
         med = statistics.median(c for _, c in wc)
         thin = [n for n, c in wc if med and c < 0.25 * med]
         if thin:
-            out.append('Seiten mit auffaellig wenig Text (leer, vom Finger verdeckt oder unscharf?): ' + ', '.join(thin[:10]) + (' ...' if len(thin) > 10 else ''))
+            out.append(tr('Seiten mit auffaellig wenig Text (leer, vom Finger verdeckt oder unscharf?): ', 'Pages with unusually little text (blank, covered by a finger or blurry?): ') + ', '.join(thin[:10]) + (' ...' if len(thin) > 10 else ''))
     if skipped_blank:
-        out.append('INFO %d Foto(s) vom Typ "Leer" wurden uebersprungen.' % skipped_blank)
+        out.append(tr('INFO %d Foto(s) vom Typ "Leer" wurden uebersprungen.', 'INFO %d photo(s) of type "blank" were skipped.') % skipped_blank)
     return out
 
 
@@ -559,23 +566,23 @@ def write_epub(out, title, author, lang_code, chapters, cover_bytes, isbn=''):
 
 # ---------------------------------------------------------------- Pruefbericht
 def make_report(path, pages, blocks, spell, report, checks=None):
-    out = ['PRUEFBERICHT  (%s)' % datetime.datetime.now().strftime('%d.%m.%Y %H:%M'), '']
-    out.append('VOLLSTAENDIGKEIT')
-    out += ['  - ' + c for c in (checks or [])] or ['  (nichts Auffaelliges)']
+    out = [tr('PRUEFBERICHT  (%s)', 'CHECK REPORT  (%s)') % datetime.datetime.now().strftime('%d.%m.%Y %H:%M'), '']
+    out.append(tr('VOLLSTAENDIGKEIT', 'COMPLETENESS'))
+    out += ['  - ' + c for c in (checks or [])] or [tr('  (nichts Auffaelliges)', '  (nothing unusual)')]
     out.append('')
     wc = [sum(len(l['text'].split()) for l in p['lines']) for p in pages]
     med = statistics.median(wc) if wc else 0
     sus = [p['name'] for p, c in zip(pages, wc) if med and c < 0.35 * med]
-    out.append('Seiten mit auffaellig wenig Text (leer, Titelseite oder Bild?):')
-    out += ['  - ' + s for s in sus] or ['  (keine)']
+    out.append(tr('Seiten mit auffaellig wenig Text (leer, Titelseite oder Bild?):', 'Pages with unusually little text (blank, title page or picture?):'))
+    out += ['  - ' + s for s in sus] or [tr('  (keine)', '  (none)')]
     out.append('')
     lows = []
     for p in pages:
         for l in p['lines']:
             if l['conf'] < 80 and len(l['text']) > 6:
                 lows.append('  %s: [%.0f %%] %s' % (p['name'], l['conf'], l['text'][:90]))
-    out.append('Zeilen mit unsicherer Erkennung (bitte mit dem Buch vergleichen):')
-    out += lows[:80] or ['  (keine)']
+    out.append(tr('Zeilen mit unsicherer Erkennung (bitte mit dem Buch vergleichen):', 'Lines with uncertain recognition (please compare with the book):'))
+    out += lows[:80] or [tr('  (keine)', '  (none)')]
     out.append('')
     if spell:
         text = ' '.join(t for k, t in blocks if k != 'img')
@@ -585,13 +592,13 @@ def make_report(path, pages, blocks, spell, report, checks=None):
             base = re.sub(r"[’'](s|t|ll|d|re|ve|m)$", '', w).lower()
             if len(base) > 2 and base not in spell and not w[0].isupper():
                 unk.setdefault(w, [0, text[max(0, m.start() - 30):m.end() + 25]])[0] += 1
-        out.append('Woerter, die nicht im Woerterbuch stehen (Tippfehler oder Dialekt/Eigenname?):')
-        out += ['  %-18s x%d   ...%s...' % (w, c, ctx.replace('\n', ' ')) for w, (c, ctx) in sorted(unk.items())] or ['  (keine)']
+        out.append(tr('Woerter, die nicht im Woerterbuch stehen (Tippfehler oder Dialekt/Eigenname?):', 'Words not found in the dictionary (typo, dialect or proper name?):'))
+        out += ['  %-18s x%d   ...%s...' % (w, c, ctx.replace('\n', ' ')) for w, (c, ctx) in sorted(unk.items())] or [tr('  (keine)', '  (none)')]
         out.append('')
-        out.append('Am Zeilenende getrennte Woerter, bei denen der Bindestrich bleibt:')
-        out += ['  ' + h for h in report.get('hyphens', [])] or ['  (keine)']
+        out.append(tr('Am Zeilenende getrennte Woerter, bei denen der Bindestrich bleibt:', 'Words split at a line end where the hyphen was kept:'))
+        out += ['  ' + h for h in report.get('hyphens', [])] or [tr('  (keine)', '  (none)')]
     else:
-        out.append('(Rechtschreibpruefung nicht installiert: pip install pyspellchecker)')
+        out.append(tr('(Rechtschreibpruefung nicht installiert: pip install pyspellchecker)', '(spell checker not installed: pip install pyspellchecker)'))
     open(path, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
 
 
@@ -601,15 +608,18 @@ def main():
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     except Exception:
         pass
-    ap = argparse.ArgumentParser(description='Buchfotos (Ordner oder Zip-Teile der Buch-Scanner-App) -> EPUB')
-    ap.add_argument('eingabe', nargs='+', help='Ordner mit Bildern, Ordner mit Zip-Teilen oder die Zip-Dateien selbst')
-    ap.add_argument('--titel')
-    ap.add_argument('--autor')
-    ap.add_argument('--sprache', help='Tesseract-Sprache: eng, deu, fra ... (Standard: aus manifest.json, sonst eng)')
-    ap.add_argument('--cover-erstes', action='store_true', help='erstes Bild ist der Umschlag')
-    ap.add_argument('--sauber', action='store_true', help='Scans bereits entzerrt (z. B. vFlat): nur Licht ausgleichen')
-    ap.add_argument('--ausgabe', help='Zieldatei .epub (Standard: neben der Eingabe)')
+    ap = argparse.ArgumentParser(description=tr('Buchfotos (Ordner oder Zip-Teile der Buch-Scanner-App) -> EPUB', 'Book photos (folder or zip parts from the Eolas app) -> EPUB'))
+    ap.add_argument('eingabe', nargs='+', help=tr('Ordner mit Bildern, Ordner mit Zip-Teilen oder die Zip-Dateien selbst', 'folder with images, folder with zip parts, or the zip files themselves'))
+    ap.add_argument('--ui', choices=['en', 'de'], default=os.environ.get('B2E_UI', 'en'), help='language of messages and report (default en)')
+    ap.add_argument('--titel', '--title', dest='titel')
+    ap.add_argument('--autor', '--author', dest='autor')
+    ap.add_argument('--sprache', '--lang', dest='sprache', help=tr('Tesseract-Sprache: eng, deu, fra ... (Standard: aus manifest.json, sonst eng)', 'Tesseract language: eng, deu, fra ... (default: from manifest.json, else eng)'))
+    ap.add_argument('--cover-erstes', '--cover-first', dest='cover_erstes', action='store_true', help=tr('erstes Bild ist der Umschlag', 'first image is the cover'))
+    ap.add_argument('--sauber', '--clean', dest='sauber', action='store_true', help=tr('Scans bereits entzerrt (z. B. vFlat): nur Licht ausgleichen', 'scans are already straightened (e.g. vFlat): only even out the light'))
+    ap.add_argument('--ausgabe', '--output', dest='ausgabe', help=tr('Zieldatei .epub (Standard: neben der Eingabe)', 'target .epub file (default: next to the input)'))
     a = ap.parse_args()
+    global UI
+    UI = a.ui
 
     ein = [os.path.abspath(x.strip('"')) for x in a.eingabe]
     work = tempfile.mkdtemp(prefix='b2e_in_')
@@ -626,13 +636,13 @@ def main():
                 zf.extractall(work)
         folder = work
     elif not os.path.isdir(ein[0]):
-        sys.exit('Eingabe ist weder Ordner noch Zip.')
+        sys.exit(tr('Eingabe ist weder Ordner noch Zip.', 'Input is neither a folder nor a zip.'))
     man = {}
     mp = os.path.join(folder, 'manifest.json')
     if os.path.exists(mp):
         import json
         man = json.load(open(mp, encoding='utf-8'))
-        log('Manifest: %s, %s Fotos, %s Teil(e)' % (man.get('title'), man.get('photos_total') or len(man.get('pages', [])), man.get('parts')))
+        log(tr('Manifest: %s, %s Fotos, %s Teil(e)', 'Manifest: %s, %s photos, %s part(s)') % (man.get('title'), man.get('photos_total') or len(man.get('pages', [])), man.get('parts')))
     types = {}
     files = []
     missing = []
@@ -651,12 +661,12 @@ def main():
                 files.append(fp); types[pg['file']] = pg.get('type', 'text')
             else:
                 missing.append(pg['file'])
-                log('Hinweis: Datei fehlt (Zip-Teil nicht dabei?):', pg['file'])
+                log(tr('Hinweis: Datei fehlt (Zip-Teil nicht dabei?):', 'Note: file missing (zip part not included?):'), pg['file'])
     else:
         files = sorted(os.path.join(folder, f) for f in os.listdir(folder)
                        if f.lower().endswith(IMG_EXT) and not f.lower().startswith(('cover', 'umschlag')))
     if not files:
-        sys.exit('Keine Bilder gefunden.')
+        sys.exit(tr('Keine Bilder gefunden.', 'No images found.'))
     cover = None
     cp = os.path.join(folder, 'cover.jpg')
     if os.path.exists(cp):
@@ -668,7 +678,7 @@ def main():
     if cover is None and a.cover_erstes:
         cover = files.pop(0)
     title = a.titel or man.get('title') or os.path.basename(folder)
-    author = a.autor or man.get('author') or 'Unbekannt'
+    author = a.autor or man.get('author') or tr('Unbekannt', 'Unknown')
     lang = a.sprache or man.get('language') or 'eng'
     isbn = man.get('isbn') or ''
     code = {'eng': 'en', 'deu': 'de', 'fra': 'fr', 'ita': 'it', 'spa': 'es'}.get(lang, lang[:2])
@@ -682,10 +692,10 @@ def main():
     if SpellChecker and lang in SPELL_LANG:
         spell = SpellChecker(language=SPELL_LANG[lang])
 
-    log('Bilder: %d%s' % (len(files), ', Umschlag: ' + os.path.basename(cover) if cover else ''))
-    log('1/3 Seiten aufbereiten ...')
+    log(tr('Bilder: %d%s', 'Images: %d%s') % (len(files), tr(', Umschlag: ', ', cover: ') + os.path.basename(cover) if cover else ''))
+    log(tr('1/3 Seiten aufbereiten ...', '1/3 Preparing pages ...'))
     prepared = prepare_pages(files, a.sauber, types)
-    log('2/3 Text erkennen (%d Seiten) ...' % len(prepared))
+    log(tr('2/3 Text erkennen (%d Seiten) ...', '2/3 Recognising text (%d pages) ...') % len(prepared))
     pages = []
     tdir = None
     if not tempfile.gettempdir().isascii():       # Tesseract mag keine Umlaute im Pfad
@@ -695,31 +705,31 @@ def main():
         for i, (name, img, typ, imgbytes) in enumerate(prepared, 1):
             if imgbytes is not None:
                 pages.append(dict(name=name, W=1, H=1, lines=[], image=imgbytes, pos=entry_pos(name, photo_pos, len(pages) + 1)))
-                log('   Seite %d/%d  %s  (Illustration)' % (i, len(prepared), name))
+                log(tr('   Seite %d/%d  %s  (Illustration)', '   Page %d/%d  %s  (illustration)') % (i, len(prepared), name))
                 continue
             H, W = img.shape
             lines = ocr_lines(img, tess, lang, tmp)
             pages.append(dict(name=name, W=W, H=H, lines=lines, pos=entry_pos(name, photo_pos, len(pages) + 1)))
-            log('   Seite %d/%d  %s  (%d Zeilen)' % (i, len(prepared), name, len(lines)))
-    log('3/3 EPUB bauen ...')
+            log(tr('   Seite %d/%d  %s  (%d Zeilen)', '   Page %d/%d  %s  (%d lines)') % (i, len(prepared), name, len(lines)))
+    log(tr('3/3 EPUB bauen ...', '3/3 Building EPUB ...'))
     remove_furniture(pages)
     report = {}
     blocks = build_blocks(pages, spell, report)
     chapters = split_chapters(blocks, title)
     cover_bytes = crop_cover(cover) if cover else None
     write_epub(out, title, author, code, chapters, cover_bytes, isbn)
-    rep = os.path.splitext(out)[0] + ' - Pruefbericht.txt'
+    rep = os.path.splitext(out)[0] + tr(' - Pruefbericht.txt', ' - Check report.txt')
     checks = completeness(pages, man, len(zips) if zips else 1, missing, skipped_blank, cover is not None)
     make_report(rep, pages, blocks, spell, report, checks)
-    log('\nFertig:  ' + out)
-    log('Bericht: ' + rep)
-    log('Kapitel: ' + ', '.join(c['title'] for c in chapters))
-    log('\nVOLLSTAENDIGKEIT:')
+    log(tr('\nFertig:  ', '\\nDone:    ') + out)
+    log(tr('Bericht: ', 'Report:  ') + rep)
+    log(tr('Kapitel: ', 'Chapters: ') + ', '.join(c['title'] for c in chapters))
+    log(tr('\nVOLLSTAENDIGKEIT:', '\\nCOMPLETENESS:'))
     prob = [c for c in checks if not c.startswith('INFO')]
     for c in checks:
-        log('  ' + ('ACHTUNG: ' if c in prob else '') + c)
+        log('  ' + (tr('ACHTUNG: ', 'WARNING: ') if c in prob else '') + c)
     if not prob:
-        log('  Nichts Auffaelliges.')
+        log(tr('  Nichts Auffaelliges.', '  Nothing unusual.'))
     shutil.rmtree(work, ignore_errors=True)
 
 

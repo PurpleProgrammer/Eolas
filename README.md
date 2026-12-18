@@ -1,31 +1,39 @@
 # Eolas
 
-Android-App (Irisch für «Wissen, Information»): Bücher mit der Handykamera seitenweise fotografieren, als nummerierte Zip-Teile mit `manifest.json` packen und an Claude senden, das daraus ein EPUB baut. Das EPUB kommt über XReader in die Calibre-Bibliothek.
+**Language:** English · [Deutsch](README.de.md)
 
-## Funktionen
-- Kamera mit Rahmen, Falzlinie und Warnungen (zu dunkel, Finger im Bild, Rand abgeschnitten, unscharf, doppelte Aufnahme)
-- Auslösen per Knopf, Lautstärketaste oder Auto-Auslöser
-- Seitentypen (Text, Illustration, Inhaltsverzeichnis, leer, Fussnoten, Titelseite), Doppel- oder Einzelseite
-- ISBN-Barcode scannen und Titel, Autor, Sprache und Cover online holen (Open Library, Google Books)
-- Mehrere Bücher in Arbeit, freier Speicher, Bildschirm bleibt an
-- «Buch fertig» erstellt Zip-Teile (je höchstens 80 Seiten oder 180 MB) und öffnet die Claude-App; der Auftragstext liegt in der Zwischenablage
-- Fotos werden erst nach ausdrücklicher Bestätigung gelöscht
-- **Update-Funktion:** Eolas fragt beim Start (höchstens alle 12 Stunden) und auf Knopfdruck («Nach Update suchen») das neueste GitHub-Release ab, lädt die APK und startet die Installation.
+Android app (Irish for "knowledge, information"): photograph a book page by page with your phone camera, pack the photos into numbered zip parts with a `manifest.json`, and send them to Claude, which builds an EPUB from them. The EPUB then goes into your Calibre library via XReader.
 
-## Zip-Paket (`manifest.json`, Format `buchscan-1`)
-Felder: `title`, `author`, `language` (Tesseract-Code), `isbn`, `part`, `parts`, `pages_total`, `cover`, `pages[]` mit `n`, `file`, `type` (`text|illustration|contents|blank|footnotes|title`), `mode` (`spread|single`), `part`. Die Fotos heissen `0001.jpg`, `0002.jpg` … (in jedem Teil liegt nur ein Ausschnitt, das Manifest ist in jedem Teil vollständig). Das Cover liegt in Teil 1 als `cover.jpg`.
+The app UI is English by default and switches to German automatically when the phone language is German.
 
-Die Umwandlung in ein EPUB macht `buch2epub.py` (Ordner `tools/`).
+## Features
+- Camera with frame, gutter line and optional hints (too dark, finger in the picture, page edge cut off, blurry)
+- Shutter button, volume key or auto shutter
+- Page types (text, illustration, contents, blank, footnotes, title page), spread or single page
+- A short vibration pulse after each photo is saved
+- Scan the ISBN barcode and fetch title, author, language and cover online (Open Library, Google Books)
+- Several books in progress, free-space display, screen stays on
+- "Book finished" creates zip parts (at most 80 photos or 180 MB each) and opens the Claude app; the task prompt is copied to the clipboard
+- Before packing, the app warns about anything forgotten (cover, title, author, too few photos)
+- Photos are only deleted after explicit confirmation
+- **Update function:** Eolas checks the latest GitHub release at start (at most every 12 hours) and on demand ("Check for updates"), downloads the APK and starts the installation.
 
-## Bauen
-Benötigt: `aapt`, `apksigner`, `zipalign`, `dalvik-exchange`, `android-sdk-platform-23`, `libzxing-core-java`, JDK.
+## Zip package (`manifest.json`, format `buchscan-1`)
+Fields: `title`, `author`, `language` (Tesseract code), `isbn`, `part`, `parts`, `photos_total`, `pages_total`, `cover`, `pages[]` with `n`, `file`, `type` (`text|illustration|contents|blank|footnotes|title`), `mode` (`spread|single`), `book_pages`, `part`. Photos are named `0001.jpg`, `0002.jpg` ... (each part holds only a slice, the manifest is complete in every part). The cover is `cover.jpg` in part 1.
+
+Conversion to EPUB is done by `buch2epub.py` (folder `tools/`; messages are English by default, `--ui de` for German). It also checks completeness (missing zip parts, missing photos, missing cover, gaps in the page numbers).
+
+## Build
+Requires: `aapt`, `apksigner`, `zipalign`, `dalvik-exchange`, `android-sdk-platform-23`, `libzxing-core-java`, a JDK.
 
 ```
-./build.sh /pfad/zu/eolas.jks     # schreibt dist/eolas-<Version>.apk
+./build.sh /path/to/eolas.jks     # writes dist/eolas-<version>.apk
 ```
-Die Version steht in `VERSION` (x.y.z); der Versionscode ist x·10000 + y·100 + z. **Den Signaturschlüssel `eolas.jks` nicht ins Repo legen** (`.gitignore`), sonst ist kein Update über die bisherige Installation mehr möglich. Das Passwort steht in `EOLAS_KS_PASS` (Standard siehe `build.sh`).
+The version lives in `VERSION` (x.y.z); the version code is x·10000 + y·100 + z. **Never put the signing key `eolas.jks` into the repo** (`.gitignore`), otherwise updates over an existing installation stop working. The password is read from `EOLAS_KS_PASS` (default: see `build.sh`).
 
-## Veröffentlichen (Update für die App)
-1. `VERSION` erhöhen, bauen, `dist/NOTES.md` mit den Änderungen schreiben.
-2. `dist/eolas-<Version>.apk` und `dist/NOTES.md` auf den Zweig `pakete` pushen.
-3. Der Workflow `.github/workflows/release.yml` legt das Release `v<Version>` an. Eolas erkennt es beim nächsten Start.
+Strings live in `res/values/strings.xml` (English, default) and `res/values-de/strings.xml` (German).
+
+## Publish (app update)
+1. Raise `VERSION`, build, write `dist/NOTES.md` with the changes.
+2. Push `dist/eolas-<version>.apk` and `dist/NOTES.md` to the `pakete` branch.
+3. The workflow `.github/workflows/release.yml` creates the release `v<version>`. Eolas picks it up on next start.

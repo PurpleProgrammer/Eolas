@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Eolas</string>
+    <string name="default_title">New book</string>
+    <string name="untitled">Untitled</string>
+    <string name="version_line">Version %1$s  ·  Check for updates</string>
+    <string name="checking_update">Checking for updates …</string>
+    <string name="new_book_btn">+ New book</string>
+    <string name="storage_line">Free: %1$s (about %2$d photos)</string>
+    <string name="no_books">No book yet. Start with “New book”.</string>
+    <string name="card_status">%1$d photos (%2$d pages) · Cover %3$s · %4$s%5$s</string>
+    <string name="yes_word">yes</string>
+    <string name="missing_word">missing</string>
+    <string name="zip_parts"> · Zip parts: %1$d</string>
+    <string name="btn_scan">Scan</string>
+    <string name="btn_finish_zip">Finish / zip</string>
+    <string name="btn_send">Send to Claude</string>
+    <string name="btn_more">More …</string>
+    <string name="no_pages_yet">No pages yet</string>
+    <string name="confirm_delete_photos">Delete all page photos of “%1$s”? The zip files stay. Only do this once the EPUB has been checked.</string>
+    <string name="confirm_delete_book">Delete “%1$s” with all photos and zip files permanently?</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="later">Later</string>
+    <string name="ok">OK</string>
+    <string name="next">Next</string>
+    <string name="save">Save</string>
+    <string name="lbl_title">Title</string>
+    <string name="lbl_author">Author</string>
+    <string name="lbl_lang">Language (Tesseract code: eng, deu, fra, ita, spa)</string>
+    <string name="lbl_isbn">ISBN (13 digits, optional)</string>
+    <string name="btn_isbn_lookup">Look up title by ISBN online</string>
+    <string name="enter_isbn">Enter an ISBN</string>
+    <string name="searching">Searching …</string>
+    <string name="nothing_found">Nothing found (offline?)</string>
+    <string name="dlg_new_book">New book</string>
+    <string name="dlg_book_data">Book details</string>
+    <string name="packing_title">Creating zip packages</string>
+    <string name="pack_error">Error while packing: %1$s</string>
+    <string name="press_finish_first">Press “Finish book” first</string>
+    <string name="prompt_copied">Request text is in the clipboard – paste it into the chat</string>
+    <string name="claude_unreachable">Claude app not reachable directly – opening the share menu</string>
+    <string name="share_chooser">Send book</string>
+    <string name="clip_label">Claude request</string>
+    <string name="by_author"> by %1$s</string>
+    <string name="prompt">Please create an EPUB from this book scan.
+Book: %1$s%2$s (%3$d photos with %4$d book pages, %5$d zip part(s)).
+Order, title, author, language, cover and page types are in the manifest.json of every part (mode spread = double page, single = single page; type illustration = embed as image).
+Procedure: straighten the photos, run OCR with Tesseract in the language from the manifest, remove running heads and page numbers, detect paragraphs and chapters, embed illustrations and the cover, build an EPUB 3 and check it with epubcheck. While doing so, check that all pages are present (zip parts complete, page numbers without gaps, cover present) and tell me explicitly what is missing or was forgotten. Give me the EPUB and a report with uncertain passages.</string>
+    <string name="zip_name">%1$s - Part %2$d of %3$d.zip</string>
+    <string name="upd_none_yet">No version has been published on GitHub yet</string>
+    <string name="upd_no_apk">Release %1$s contains no APK</string>
+    <string name="upd_current">Eolas %1$s is up to date</string>
+    <string name="upd_check_failed">Update check failed: %1$s</string>
+    <string name="upd_title">Update to %1$s available</string>
+    <string name="upd_installed">Installed: %1$s</string>
+    <string name="upd_now">Update now</string>
+    <string name="upd_downloading">Downloading update</string>
+    <string name="upd_dl_failed">Download failed: %1$s</string>
+    <string name="upd_too_small">file too small</string>
+    <string name="upd_bad_apk">not a valid APK</string>
+    <string name="upd_allow">Please turn on “Allow from this source” for Eolas and go back – the update then starts by itself</string>
+    <string name="upd_starting">Starting installation …</string>
+    <string name="shutter">CAPTURE</string>
+    <string name="shutter_cover">COVER
+capture</string>
+    <string name="btn_view_pages">View pages</string>
+    <string name="btn_delete_last">Delete last</string>
+    <string name="btn_finish_book">Finish book</string>
+    <string name="type_label">Type: %1$s</string>
+    <string name="mode_spread">Double page</string>
+    <string name="mode_single">Single page</string>
+    <string name="auto_on">Auto: ON</string>
+    <string name="auto_off">Auto: off</string>
+    <string name="cover_word">Cover</string>
+    <string name="pages_range">Pages %1$d–%2$d</string>
+    <string name="page_single">Page %1$d</string>
+    <string name="info_line">%1$d photos · %2$d pages%3$s</string>
+    <string name="cover_suffix"> + Cover</string>
+    <string name="banner_isbn">ISBN: hold the barcode (back cover) inside the frame</string>
+    <string name="banner_cover">Cover: lay the book flat and capture the whole front</string>
+    <string name="pages_dialog_title">%1$d photos (%2$d pages) – tap to change or delete</string>
+    <string name="photo_dialog_title">Photo %1$d · %2$s</string>
+    <string name="change_type">Change type</string>
+    <string name="page_type_title">Page type</string>
+    <string name="last_deleted">Last photo deleted – capture it again</string>
+    <string name="menu_cover">Capture cover</string>
+    <string name="menu_isbn">Scan ISBN barcode</string>
+    <string name="torch_off">Flashlight off</string>
+    <string name="torch_on">Flashlight on</string>
+    <string name="res_label">Resolution: %1$s</string>
+    <string name="res_max">maximum (large files)</string>
+    <string name="res_12">12 MP (recommended)</string>
+    <string name="threshold_item">Sharpness threshold: %1$d (reading at the bottom of the image)</string>
+    <string name="camera_item">Switch camera (now: %1$s)</string>
+    <string name="hints_on">Hints in image: ON (turn off)</string>
+    <string name="hints_off">Hints in image: off (turn on)</string>
+    <string name="vib_test">Test vibration</string>
+    <string name="vib_ok">Vibration triggered – if you feel nothing, it is switched off in the system</string>
+    <string name="vib_none">This device reports no vibration motor</string>
+    <string name="threshold_title">Blur warning below this reading (higher = stricter)</string>
+    <string name="missing_cover">• Cover is missing (More … → Capture cover or scan ISBN)</string>
+    <string name="missing_title">• Title is not set yet</string>
+    <string name="missing_author">• Author is missing</string>
+    <string name="few_photos">• only %1$d photo(s) captured</string>
+    <string name="nothing_odd">Nothing unusual.</string>
+    <string name="still_open">Still open:</string>
+    <string name="finish_title">Book fully scanned?</string>
+    <string name="finish_msg">%1$d photos = %2$d book pages%3$s.
+%4$s
+Create zip packages and send them to Claude?</string>
+    <string name="not_yet">Not yet</string>
+    <string name="yes_btn">Yes</string>
+    <string name="no_pages_captured">No pages captured yet</string>
+    <string name="camera_denied">The app needs camera access to work</string>
+    <string name="no_back_camera">No rear camera found</string>
+    <string name="camera_word">Camera %1$s</string>
+    <string name="err_camera">Camera: %1$s</string>
+    <string name="err_preview">Preview: %1$s</string>
+    <string name="err_session">Camera session failed</string>
+    <string name="err_capture_failed">Capture failed</string>
+    <string name="err_capture">Capture: %1$s</string>
+    <string name="err_saving">Saving: %1$s</string>
+    <string name="warn_dark">Too dark</string>
+    <string name="warn_finger">Finger in view?</string>
+    <string name="warn_cut">Edge cut off?</string>
+    <string name="warn_blur">Blurry?</string>
+    <string name="stats_line">Sharpness %1$d (threshold %2$d) · Light %3$d</string>
+    <string name="isbn_read">ISBN %1$s read – looking up title …</string>
+    <string name="no_online_data">No online data found – please fill in by hand</string>
+    <string name="menu_data">Edit book details</string>
+    <string-array name="page_types">
+        <item>Text</item>
+        <item>Illustration</item>
+        <item>Contents</item>
+        <item>Blank</item>
+        <item>Footnotes / table</item>
+        <item>Title page</item>
+    </string-array>
+    <string-array name="more_items">
+        <item>Edit book details</item>
+        <item>Share menu (other app)</item>
+        <item>Delete photos (EPUB is fine)</item>
+        <item>Delete whole book</item>
+    </string-array>
+</resources>

@@ -14,7 +14,8 @@ class Flow {
 
     static void export(final Activity a, final Book b, final Runnable after) {
         final ProgressDialog pd = new ProgressDialog(a);
-        pd.setTitle("Zip-Pakete werden erstellt");
+        pd.setTitle(a.getString(R.string.packing_title));
+        Exporter.zipNameFmt = a.getString(R.string.zip_name);
         pd.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
         pd.setCancelable(false);
         pd.setMax(b.pages.size() + 1);
@@ -31,31 +32,24 @@ class Flow {
             final String er = err;
             a.runOnUiThread(new Runnable() { public void run() {
                 pd.dismiss();
-                if (er != null) Toast.makeText(a, "Fehler beim Packen: " + er, Toast.LENGTH_LONG).show();
+                if (er != null) Toast.makeText(a, a.getString(R.string.pack_error, er), Toast.LENGTH_LONG).show();
                 else if (after != null) after.run();
             } });
         } }).start();
     }
 
-    static String prompt(Book b, int parts) {
-        return "Bitte erstelle aus diesem Buch-Scan ein EPUB.\n"
-            + "Buch: " + b.title + (b.author.length() > 0 ? " von " + b.author : "")
-            + " (" + b.pages.size() + " Fotos mit " + b.pageCount() + " Buchseiten, " + parts + " Zip-Teil" + (parts == 1 ? "" : "e") + ").\n"
-            + "Reihenfolge, Titel, Autor, Sprache, Cover und Seitentypen stehen in der manifest.json jedes Teils "
-            + "(mode spread = Doppelseite, single = Einzelseite; type illustration = als Bild einbetten).\n"
-            + "Ablauf: Fotos entzerren, OCR mit Tesseract in der Sprache aus dem Manifest, Kopfzeilen und Seitenzahlen entfernen, "
-            + "Absätze und Kapitel erkennen, Illustrationen und Cover einbetten, EPUB 3 bauen und mit epubcheck prüfen. "
-            + "Prüfe dabei, ob alle Seiten vorhanden sind (Zip-Teile komplett, Seitenzahlen lückenlos, Cover da), und sag mir ausdrücklich, was fehlt oder vergessen wurde. "
-            + "Gib mir das EPUB und einen Prüfbericht mit unsicheren Stellen zurück.";
+    static String prompt(Context c, Book b, int parts) {
+        String by = b.author.length() > 0 ? c.getString(R.string.by_author, b.author) : "";
+        return c.getString(R.string.prompt, b.title, by, b.pages.size(), b.pageCount(), parts);
     }
 
     static void send(Activity a, Book b, boolean directToClaude) {
         List<File> zips = b.zips();
-        if (zips.isEmpty()) { Toast.makeText(a, "Zuerst «Buch fertig» drücken", Toast.LENGTH_LONG).show(); return; }
-        String text = prompt(b, zips.size());
+        if (zips.isEmpty()) { Toast.makeText(a, R.string.press_finish_first, Toast.LENGTH_LONG).show(); return; }
+        String text = prompt(a, b, zips.size());
         try {
             ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("Claude-Auftrag", text));
+            cm.setPrimaryClip(ClipData.newPlainText(a.getString(R.string.clip_label), text));
         } catch (Exception e) { }
         ArrayList<Uri> uris = new ArrayList<Uri>();
         for (File f : zips) uris.add(ShareProvider.uriFor(b, f));
@@ -73,12 +67,12 @@ class Flow {
             d.setPackage(CLAUDE_PKG);
             try {
                 a.startActivity(d);
-                Toast.makeText(a, "Auftragstext ist in der Zwischenablage – im Chat einfügen", Toast.LENGTH_LONG).show();
+                Toast.makeText(a, R.string.prompt_copied, Toast.LENGTH_LONG).show();
                 return;
             } catch (ActivityNotFoundException e) {
-                Toast.makeText(a, "Claude-App nicht direkt erreichbar – Teilen-Menü", Toast.LENGTH_LONG).show();
+                Toast.makeText(a, R.string.claude_unreachable, Toast.LENGTH_LONG).show();
             }
         }
-        a.startActivity(Intent.createChooser(i, "Buch senden"));
+        a.startActivity(Intent.createChooser(i, a.getString(R.string.share_chooser)));
     }
 }

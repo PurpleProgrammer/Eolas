@@ -9,7 +9,7 @@ import org.json.*;
 /** Ein Buch = ein Ordner mit Fotos und meta.json. */
 class Book {
     static final String[] TYPES = {"text", "illustration", "contents", "blank", "footnotes", "title"};
-    static final String[] TYPE_LABELS = {"Text", "Illustration", "Inhaltsverzeichnis", "Leer", "Fussnoten/Tabelle", "Titelseite"};
+    static String[] labels(Context c) { return c.getResources().getStringArray(R.array.page_types); }
 
     static class Page {
         String file, type = "text", mode = "spread";
@@ -31,7 +31,7 @@ class Book {
     static String safe(String s) {
         String t = s.replaceAll("[^\\p{L}\\p{N} ._-]", "").trim();
         if (t.length() > 60) t = t.substring(0, 60).trim();
-        return t.length() == 0 ? "Buch" : t;
+        return t.length() == 0 ? "Book" : t;
     }
 
     static Book create(Context c, String title) {
@@ -137,8 +137,9 @@ class Book {
 
     long bytes() { return Util.size(dir); }
 
-    String typeLabel(String t) {
-        for (int i = 0; i < TYPES.length; i++) if (TYPES[i].equals(t)) return TYPE_LABELS[i];
+    String typeLabel(Context c, String t) {
+        String[] l = labels(c);
+        for (int i = 0; i < TYPES.length; i++) if (TYPES[i].equals(t)) return l[i];
         return t;
     }
 }
