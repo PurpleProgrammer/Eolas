@@ -144,9 +144,10 @@ public class MainActivity extends Activity {
                     for (Book.Page pg : b.pages) new java.io.File(b.dir, pg.file).delete();
                     b.pages.clear(); b.save(); refresh();
                 } });
-                else confirm(getString(R.string.confirm_delete_book, b.title), new Runnable() { public void run() {
+                else if (w == 3) confirm(getString(R.string.confirm_delete_book, b.title), new Runnable() { public void run() {
                     Util.deleteTree(b.dir); refresh();
                 } });
+                else PcLink.askIp(MainActivity.this, new Runnable() { public void run() { PcLink.askCode(MainActivity.this, null); } });
             }
         }).show();
     }

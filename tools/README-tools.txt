@@ -42,3 +42,11 @@ WHAT THE SCRIPT CAN / CANNOT DO
   are listed in the check report.
 - Skim the check report before reading: it lists uncertain lines and words that are
   not in the dictionary (mostly real recognition errors).
+
+EOLAS RECEIVER (send scans from the phone to this PC over Wi-Fi)
+1. Copy "eolas-receiver.py" and "Eolas-receiver.bat" into a subfolder of your books folder,
+   e.g. D:\Claude\E-Books\_eolas. Books then land in D:\Claude\E-Books\<Book title>\scans.
+2. Double-click "Eolas-receiver.bat". On the first start Windows asks about the firewall:
+   allow "Private networks". The window shows a 6-digit pairing code.
+3. In Eolas press "Send to PC" and enter the code once.
+Autostart: press Win+R, type shell:startup, put a shortcut to the bat file there.

@@ -46,48 +46,36 @@ class Flow {
         return c.getString(R.string.prompt, b.title, by, b.pages.size(), b.pageCount(), parts);
     }
 
-    static final String DL_DIR = "Download/Eolas/";
-
-    /** Copies the zip parts to Downloads/Eolas, copies the request text and explains how to attach them in the project. */
+    /** Sends the zip parts to the PC; afterwards only the short request text goes to Claude. */
     static void send(Activity a, Book b, boolean directToClaude) { send(a, b, directToClaude, null); }
 
     /** after runs once the user is done (dialog closed or share menu opened). */
     static void send(final Activity a, final Book b, boolean directToClaude, final Runnable after) {
-        final List<File> zips = b.zips();
-        if (zips.isEmpty()) { Toast.makeText(a, R.string.press_finish_first, Toast.LENGTH_LONG).show(); return; }
-        if (!directToClaude || Build.VERSION.SDK_INT < 29) { share(a, b, directToClaude); if (after != null) after.run(); return; }
-        copyPrompt(a, b, zips.size());
-        final ProgressDialog pd = ProgressDialog.show(a, null, a.getString(R.string.saving_downloads), true, false);
-        new Thread(new Runnable() { public void run() {
-            String err = null;
-            final StringBuilder names = new StringBuilder();
+        if (b.zips().isEmpty()) { Toast.makeText(a, R.string.press_finish_first, Toast.LENGTH_LONG).show(); return; }
+        if (!directToClaude) { share(a, b, false); if (after != null) after.run(); return; }
+        PcLink.send(a, b, new PcLink.Done() { public void ok(String path) {
+            final String text = a.getString(R.string.pc_prompt, path, b.title,
+                b.author.length() > 0 ? a.getString(R.string.by_author, b.author) : "", b.pages.size(), b.pageCount(), b.zips().size());
             try {
-                for (File f : zips) { saveToDownloads(a, f); names.append("\n• ").append(f.getName()); }
-            } catch (Exception e) { err = e.toString(); }
-            final String er = err;
-            a.runOnUiThread(new Runnable() { public void run() {
-                pd.dismiss();
-                if (a.isFinishing()) return;
-                if (er != null) {
-                    Toast.makeText(a, a.getString(R.string.save_downloads_failed, er), Toast.LENGTH_LONG).show();
-                    share(a, b, true);
-                    if (after != null) after.run();
-                    return;
-                }
-                new AlertDialog.Builder(a).setTitle(R.string.saved_title)
-                    .setMessage(a.getString(R.string.saved_msg, zips.size(), names.toString()))
-                    .setPositiveButton(R.string.open_claude, new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface d, int w) { openClaude(a); }
-                    })
-                    .setNeutralButton(R.string.share_directly, new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface d, int w) { share(a, b, true); }
-                    })
-                    .setNegativeButton(R.string.close_btn, null)
-                    .setOnDismissListener(new DialogInterface.OnDismissListener() {
-                        public void onDismiss(DialogInterface d) { if (after != null) after.run(); }
-                    }).show();
-            } });
-        } }).start();
+                ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText(a.getString(R.string.clip_label), text));
+            } catch (Exception e) { }
+            AlertDialog dlg = new AlertDialog.Builder(a).setTitle(R.string.pc_sent_title)
+                .setMessage(a.getString(R.string.pc_sent_msg, path))
+                .setPositiveButton(R.string.pc_send_request, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        Intent i = new Intent(Intent.ACTION_SEND);
+                        i.setType("text/plain");
+                        i.putExtra(Intent.EXTRA_TEXT, text);
+                        a.startActivity(Intent.createChooser(i, a.getString(R.string.share_chooser)));
+                    }
+                })
+                .setNegativeButton(R.string.close_btn, null).create();
+            dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                public void onDismiss(DialogInterface d) { if (after != null) after.run(); }
+            });
+            dlg.show();
+        } });
     }
 
     static void copyPrompt(Context a, Book b, int parts) {
@@ -95,59 +83,6 @@ class Flow {
             ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText(a.getString(R.string.clip_label), prompt(a, b, parts)));
         } catch (Exception e) { }
-    }
-
-    static void openClaude(Activity a) {
-        // getLaunchIntentForPackage() returns null on Android 11+ (package visibility); startActivity() is not filtered.
-        Intent l = new Intent(Intent.ACTION_MAIN);
-        l.addCategory(Intent.CATEGORY_LAUNCHER);
-        l.setPackage(CLAUDE_PKG);
-        l.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        try { a.startActivity(l); }
-        catch (Exception e) {
-            Intent l2 = a.getPackageManager().getLaunchIntentForPackage(CLAUDE_PKG);   // visible through <queries>
-            try { a.startActivity(l2); }
-            catch (Exception e2) { Toast.makeText(a, R.string.claude_not_installed, Toast.LENGTH_LONG).show(); return; }
-        }
-        Toast.makeText(a, R.string.attach_hint, Toast.LENGTH_LONG).show();
-    }
-
-    /** Writes a file to the public Downloads/Eolas folder via MediaStore (Android 10+), replacing an older copy of ours. */
-    static void saveToDownloads(Context c, File f) throws IOException {
-        ContentResolver cr = c.getContentResolver();
-        Uri col = Uri.parse("content://media/external/downloads");
-        try {
-            Cursor q = cr.query(col, new String[] { "_id" }, "relative_path=? AND _display_name=?",
-                new String[] { DL_DIR, f.getName() }, null);
-            if (q != null) {
-                while (q.moveToNext()) {
-                    try { cr.delete(ContentUris.withAppendedId(col, q.getLong(0)), null, null); } catch (Exception e) { }
-                }
-                q.close();
-            }
-        } catch (Exception e) { }
-        ContentValues v = new ContentValues();
-        v.put("_display_name", f.getName());
-        v.put("mime_type", "application/zip");
-        v.put("relative_path", DL_DIR);
-        v.put("is_pending", 1);
-        Uri u = cr.insert(col, v);
-        if (u == null) throw new IOException("MediaStore insert failed");
-        try {
-            OutputStream out = cr.openOutputStream(u);
-            InputStream in = new FileInputStream(f);
-            try {
-                byte[] buf = new byte[1 << 16];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            } finally { in.close(); out.close(); }
-            ContentValues done = new ContentValues();
-            done.put("is_pending", 0);
-            cr.update(u, done, null, null);
-        } catch (IOException e) {
-            try { cr.delete(u, null, null); } catch (Exception x) { }
-            throw e;
-        }
     }
 
     /** Share sheet, or straight to the Claude app. */

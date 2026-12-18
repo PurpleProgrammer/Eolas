@@ -14,7 +14,7 @@
     <string name="zip_parts"> · Zip-Teile: %1$d</string>
     <string name="btn_scan">Scannen</string>
     <string name="btn_finish_zip">Fertig / Zip</string>
-    <string name="btn_send">An Claude senden</string>
+    <string name="btn_send">An PC senden</string>
     <string name="btn_more">Mehr …</string>
     <string name="no_pages_yet">Noch keine Seiten</string>
     <string name="confirm_delete_photos">Alle Seitenfotos von «%1$s» löschen? Die Zip-Dateien bleiben. Nur tun, wenn das EPUB geprüft ist.</string>
@@ -110,7 +110,7 @@ aufnehmen</string>
     <string name="finish_title">Buch fertig gescannt?</string>
     <string name="finish_msg">%1$d Fotos = %2$d Buchseiten%3$s.
 %4$s
-Zip-Pakete erstellen und an Claude senden?</string>
+Zip-Pakete erstellen und an den PC senden?</string>
     <string name="not_yet">Noch nicht</string>
     <string name="yes_btn">Ja</string>
     <string name="no_pages_captured">Noch keine Seiten aufgenommen</string>
@@ -139,21 +139,30 @@ Zip-Pakete erstellen und an Claude senden?</string>
         <item>Fussnoten / Tabelle</item>
         <item>Titelseite</item>
     </string-array>
-    <string name="saving_downloads">Speichere in Downloads/Eolas …</string>
-    <string name="save_downloads_failed">Speichern in Downloads fehlgeschlagen: %1$s – Teilen-Menü wird geöffnet</string>
-    <string name="saved_title">In Downloads/Eolas gespeichert</string>
-    <string name="saved_msg">%1$d Zip-Datei(en) gespeichert:%2$s\n\nDer Auftragstext ist in der Zwischenablage.\n\nSo geht es weiter:\n1. Claude-App öffnen und das Projekt «E-Books» wählen.\n2. Im Projekt-Chat die Zip-Datei(en) aus Downloads/Eolas anhängen.\n3. Auftragstext einfügen und senden.\n\nDas Buch bekommt dann im Projekt einen eigenen Thread.</string>
-    <string name="open_claude">Claude öffnen</string>
-    <string name="share_directly">Direkt teilen</string>
     <string name="close_btn">Schliessen</string>
-    <string name="claude_not_installed">Claude-App nicht gefunden</string>
-    <string name="attach_hint">Projekt «E-Books» → Zip aus Downloads/Eolas anhängen → Auftragstext einfügen</string>
     <string name="batch_title">Claude nimmt höchstens 20 Dateien pro Nachricht. Schicke die Teile in Gruppen, je eine Nachricht:</string>
     <string name="batch_item">Teile %1$d–%2$d von %3$d</string>
+    <string name="pc_sending">An PC senden</string>
+    <string name="pc_searching">Suche den PC …</string>
+    <string name="pc_not_found">PC nicht gefunden. Läuft der Eolas-Empfänger auf dem PC, und sind beide im selben WLAN?</string>
+    <string name="pc_failed_title">Senden an den PC fehlgeschlagen</string>
+    <string name="pc_failed_msg">%1$s</string>
+    <string name="pc_retry">Nochmals</string>
+    <string name="pc_enter_ip">IP eingeben</string>
+    <string name="pc_code_title">Kopplungscode</string>
+    <string name="pc_code_msg">Gib den 6-stelligen Code ein, den das Fenster des Eolas-Empfängers auf dem PC anzeigt.</string>
+    <string name="pc_ip_title">IP-Adresse des PCs</string>
+    <string name="pc_ip_msg">Nur nötig, wenn der PC nicht automatisch gefunden wird. «ipconfig» auf dem PC zeigt sie.</string>
+    <string name="pc_uploading">Teil %1$d von %2$d</string>
+    <string name="pc_sent_title">An PC gesendet</string>
+    <string name="pc_sent_msg">Die Scans liegen in:\n%1$s\n\nDer Auftragstext ist in der Zwischenablage.\nWeiter: «Auftrag an Claude», Claude wählen, dann «Senden an» das Projekt «E-Books». Das Buch bekommt dort einen eigenen Thread.</string>
+    <string name="pc_send_request">Auftrag an Claude</string>
+    <string name="pc_prompt">Bitte erstelle ein EPUB aus dem Buchscan auf meinem PC.\nOrdner: %1$s\nBuch: %2$s%3$s (%4$d Fotos mit %5$d Buchseiten, %6$d Zip-Teil(e) im Unterordner «scans»).\nDie vollständige Anleitung steht in Request.txt in diesem Ordner. Lege das EPUB und den Prüfbericht in denselben Ordner und sag mir ausdrücklich, falls etwas fehlt.</string>
     <string-array name="more_items">
         <item>Buchdaten bearbeiten</item>
         <item>Teilen-Menü (andere App)</item>
         <item>Fotos löschen (EPUB ist gut)</item>
         <item>Ganzes Buch löschen</item>
+        <item>PC-Verbindung ändern (IP, Code)</item>
     </string-array>
 </resources>
