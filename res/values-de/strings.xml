@@ -71,6 +71,11 @@ aufnehmen</string>
     <string name="type_label">Typ: %1$s</string>
     <string name="mode_spread">Doppelseite</string>
     <string name="mode_single">Einzelseite</string>
+    <string name="voice_on">Sprache: AN</string>
+    <string name="voice_off">Sprache: aus</string>
+    <string name="voice_unavailable">Spracherkennung ist auf diesem Handy nicht verfügbar</string>
+    <string name="voice_denied">Ohne Mikrofonzugriff funktioniert der Sprachbefehl nicht</string>
+    <string name="voice_hint">Sag «Foto», «Klick» oder «Weiter», um auszulösen</string>
     <string name="auto_on">Auto: AN</string>
     <string name="auto_off">Auto: aus</string>
     <string name="cover_word">Cover</string>

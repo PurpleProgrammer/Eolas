@@ -71,6 +71,11 @@ capture</string>
     <string name="type_label">Type: %1$s</string>
     <string name="mode_spread">Double page</string>
     <string name="mode_single">Single page</string>
+    <string name="voice_on">Voice: ON</string>
+    <string name="voice_off">Voice: off</string>
+    <string name="voice_unavailable">Speech recognition is not available on this phone</string>
+    <string name="voice_denied">Without microphone access the voice command does not work</string>
+    <string name="voice_hint">Say “Photo”, “Click” or “Next” to take a picture</string>
     <string name="auto_on">Auto: ON</string>
     <string name="auto_off">Auto: off</string>
     <string name="cover_word">Cover</string>
