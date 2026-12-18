@@ -36,9 +36,15 @@ WHAT THE SCRIPT CAN / CANNOT DO
   remove running heads/page numbers/hyphenation, detect paragraphs and chapters
   (centred ALL-CAPS lines), crop the cover, build the EPUB, check completeness
   (missing zip parts or photos, gaps in the page numbers).
+- Italics: the slant of every word is measured; italic words, lines and paragraphs
+  (e.g. italic introductions or verses) become italic in the EPUB. Single italic words
+  inside upright text are only taken over when the slant is clear.
 - Illustrations: pages of type "illustration" (Eolas app) are embedded as pictures,
-  pages of type "blank" are skipped.
-- Cannot yet: detect italics, footnotes, tables and columns. Pages with little text
+  pages of type "blank" are skipped. Drawings on text pages are cut out and embedded
+  where they stand (after the paragraph they interrupt); a drawing on a page without
+  text comes after the next chapter heading. Small centred ornaments between paragraphs
+  (scene breaks) are kept as small pictures.
+- Cannot yet: footnotes, tables and columns. Pages with little text
   are listed in the check report.
 - Skim the check report before reading: it lists uncertain lines and words that are
   not in the dictionary (mostly real recognition errors).

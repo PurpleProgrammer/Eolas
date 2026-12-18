@@ -34,10 +34,15 @@ WAS DAS SKRIPT KANN / NICHT KANN
 - Kann: Licht und Schatten ausgleichen, Schraeglage und Buchwoelbung gerade ziehen,
   Text erkennen, Kopfzeilen/Seitenzahlen/Silbentrennung entfernen, Absaetze und Kapitel
   (zentrierte GROSSBUCHSTABEN-Zeilen) erkennen, Umschlag zuschneiden, EPUB bauen.
+- Kursivschrift: Die Neigung jedes Worts wird gemessen; kursive Woerter, Zeilen und
+  Absaetze (z. B. kursive Einleitungen oder Verse) werden im EPUB kursiv. Einzelne kursive
+  Woerter mitten in normalem Text werden nur bei deutlicher Neigung uebernommen.
 - Illustrationen: Seiten mit Typ "Illustration" (Eolas-App) werden als Bild eingebettet,
-  Seiten mit Typ "Leer" uebersprungen.
-- Kann noch nicht: Kursivschrift erkennen,
-  Fussnoten, Tabellen und Spalten. Seiten mit wenig Text meldet der Pruefbericht.
+  Seiten mit Typ "Leer" uebersprungen. Zeichnungen auf Textseiten werden ausgeschnitten
+  und an ihrer Stelle eingebettet (nach dem Absatz, den sie unterbrechen); eine Zeichnung
+  auf einer Seite ohne Text steht nach der naechsten Kapitelueberschrift. Kleine zentrierte
+  Schmuckzeichen zwischen Absaetzen (Szenenwechsel) bleiben als kleine Bilder erhalten.
+- Kann noch nicht: Fussnoten, Tabellen und Spalten. Seiten mit wenig Text meldet der Pruefbericht.
 - Den Pruefbericht vor dem Lesen kurz durchsehen: er listet unsichere Zeilen und
   Woerter, die nicht im Woerterbuch stehen (meist echte Erkennungsfehler).
 
