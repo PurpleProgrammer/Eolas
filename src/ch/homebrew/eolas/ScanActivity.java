@@ -37,6 +37,8 @@ public class ScanActivity extends Activity {
     Size prevSize, jpegSize;
     int sensorOri;
     boolean hasAF, torch, opening;
+    final List<String> backIds = new ArrayList<String>();
+    String camInfo = "";
     volatile boolean busy, waitLock;
     long waitSince;
     // Zustand
@@ -141,41 +143,45 @@ public class ScanActivity extends Activity {
         ScrollView panelScroll = new ScrollView(this);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 6));
+        panel.setPadding(Util.dp(this, 6), Util.dp(this, 2), Util.dp(this, 6), Util.dp(this, 2));
         panelScroll.addView(panel);
         root.addView(panelScroll, new LinearLayout.LayoutParams(Util.dp(this, 168), -1));
         panelScroll.setBackgroundColor(0xFF1A1A1A);
 
         btnShutter = Util.button(this, "AUFNAHME", 0xFF2E7D32);
         btnShutter.setTextSize(18);
-        panel.addView(btnShutter, Util.lp(this, -1, Util.dp(this, 90), 3));
+        panel.addView(btnShutter, Util.lp(this, -1, Util.dp(this, 68), 3));
         btnShutter.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { capture(); } });
         info = new TextView(this);
         info.setTextColor(0xFFB0BEC5);
         info.setTextSize(12);
         panel.addView(info);
         btnType = Util.button(this, "", 0xFF455A64);
-        panel.addView(btnType, Util.lp(this, -1, -2, 3));
+        panel.addView(btnType, Util.lp(this, -1, -2, 2));
         btnType.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             typeIdx = (typeIdx + 1) % Book.TYPES.length; updateUi();
         } });
         btnMode = Util.button(this, "", 0xFF455A64);
-        panel.addView(btnMode, Util.lp(this, -1, -2, 3));
+        panel.addView(btnMode, Util.lp(this, -1, -2, 2));
         btnMode.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             book.spread = !book.spread; book.save(); updateUi(); ov.invalidate();
         } });
         btnAuto = Util.button(this, "", 0xFF455A64);
-        panel.addView(btnAuto, Util.lp(this, -1, -2, 3));
+        panel.addView(btnAuto, Util.lp(this, -1, -2, 2));
         btnAuto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { auto = !auto; stillMs = 0; updateUi(); } });
         Button del = Util.button(this, "Letzte löschen", 0xFFB71C1C);
-        panel.addView(del, Util.lp(this, -1, -2, 3));
+        panel.addView(del, Util.lp(this, -1, -2, 2));
         del.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { deleteLast(); } });
         Button more = Util.button(this, "Mehr …", 0xFF455A64);
-        panel.addView(more, Util.lp(this, -1, -2, 3));
+        panel.addView(more, Util.lp(this, -1, -2, 2));
         more.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { menu(); } });
         Button done = Util.button(this, "Buch fertig", 0xFF6A1B9A);
-        panel.addView(done, Util.lp(this, -1, -2, 3));
+        panel.addView(done, Util.lp(this, -1, -2, 2));
         done.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finishBook(); } });
+        for (int k = 0; k < panel.getChildCount(); k++) {
+            View v = panel.getChildAt(k);
+            if (v instanceof Button && v != btnShutter) { Button bb = (Button) v; bb.setMinHeight(Util.dp(this, 36)); bb.setMinimumHeight(Util.dp(this, 36)); bb.setTextSize(13); bb.setPadding(Util.dp(this, 8), Util.dp(this, 2), Util.dp(this, 8), Util.dp(this, 2)); }
+        }
         setContentView(root);
         updateUi();
         refreshThumbs();
@@ -190,19 +196,36 @@ public class ScanActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
     }
 
+    int vw, vh;
+
     /** Vorschau im Seitenverhältnis 4:3 einpassen. */
     void fit(int cw, int ch) {
         if (cw == 0 || ch == 0) return;
         int w, h;
         if (cw * 3 > ch * 4) { h = ch; w = ch * 4 / 3; } else { w = cw; h = cw * 3 / 4; }
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.CENTER);
         if (tv.getLayoutParams().width != w || tv.getLayoutParams().height != h) {
-            tv.setLayoutParams(lp);
+            tv.setLayoutParams(new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
             ov.setLayoutParams(new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
         }
+        vw = w; vh = h;
+        applyTransform();
+    }
+
+    /** Die Kamera liefert das Bild im Hochformat des Geräts; im Querformat muss es zurückgedreht werden. */
+    void applyTransform() {
+        if (vw == 0 || prevSize == null) return;
         int rot = getWindowManager().getDefaultDisplay().getRotation();
         Matrix m = new Matrix();
-        if (rot == Surface.ROTATION_270) m.postRotate(180, w / 2f, h / 2f);
+        float cx = vw / 2f, cy = vh / 2f;
+        if (rot == Surface.ROTATION_90 || rot == Surface.ROTATION_270) {
+            RectF view = new RectF(0, 0, vw, vh);
+            RectF buf = new RectF(0, 0, prevSize.getHeight(), prevSize.getWidth());
+            buf.offset(cx - buf.centerX(), cy - buf.centerY());
+            m.setRectToRect(view, buf, Matrix.ScaleToFit.FILL);
+            float sc = Math.max((float) vh / prevSize.getHeight(), (float) vw / prevSize.getWidth());
+            m.postScale(sc, sc, cx, cy);
+            m.postRotate(90 * (rot - 2), cx, cy);
+        } else if (rot == Surface.ROTATION_180) m.postRotate(180, cx, cy);
         tv.setTransform(m);
     }
 
@@ -283,7 +306,8 @@ public class ScanActivity extends Activity {
             "Cover aufnehmen", "ISBN-Barcode scannen", "Buchdaten bearbeiten",
             torch ? "Taschenlampe aus" : "Taschenlampe an",
             "Auflösung: " + (prefs.getInt("maxMp", 13) > 20 ? "Maximum (grosse Dateien)" : "12 MP (empfohlen)"),
-            "Schärfe-Schwelle: " + (int) blurThr + " (Messwert unten im Bild)"};
+            "Schärfe-Schwelle: " + (int) blurThr + " (Messwert unten im Bild)",
+            "Kamera wechseln (jetzt: " + camInfo + ")"};
         new AlertDialog.Builder(this).setItems(items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) { coverNext = true; updateUi(); }
@@ -293,10 +317,19 @@ public class ScanActivity extends Activity {
                 else if (w == 4) {
                     prefs.edit().putInt("maxMp", prefs.getInt("maxMp", 13) > 20 ? 13 : 60).apply();
                     closeCamera(); openCamera();
-                } else thresholdDialog();
+                } else if (w == 5) thresholdDialog();
+                else {
+                    int k = backIds.indexOf(camIdNow());
+                    if (backIds.size() > 1) {
+                        prefs.edit().putString("camId", backIds.get((k + 1) % backIds.size())).apply();
+                        closeCamera(); openCamera();
+                    }
+                }
             }
         }).show();
     }
+
+    String camIdNow() { String w = prefs.getString("camId", ""); return backIds.contains(w) ? w : (camInfo.startsWith("Kamera ") ? camInfo.substring(7).split(" ")[0] : ""); }
 
     void thresholdDialog() {
         final EditText e = new EditText(this);
@@ -379,12 +412,20 @@ public class ScanActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
         try {
             CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
-            String id = null;
+            String id = null, bestId = null; long bestArea = -1;
+            backIds.clear();
             for (String s : cm.getCameraIdList()) {
                 CameraCharacteristics c = cm.getCameraCharacteristics(s);
                 Integer f = c.get(CameraCharacteristics.LENS_FACING);
-                if (f != null && f == CameraCharacteristics.LENS_FACING_BACK) { id = s; chars = c; break; }
+                if (f == null || f != CameraCharacteristics.LENS_FACING_BACK) continue;
+                backIds.add(s);
+                android.graphics.Rect pa = c.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+                long area = pa == null ? 0 : (long) pa.width() * pa.height();
+                if (area > bestArea) { bestArea = area; bestId = s; }
             }
+            String want = prefs.getString("camId", "");
+            id = backIds.contains(want) ? want : bestId;
+            if (id != null) chars = cm.getCameraCharacteristics(id);
             if (id == null) { Toast.makeText(this, "Keine Rückkamera gefunden", Toast.LENGTH_LONG).show(); return; }
             sensorOri = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
             int[] afm = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
@@ -397,11 +438,14 @@ public class ScanActivity extends Activity {
             if (jpegSize == null) jpegSize = map.getOutputSizes(ImageFormat.JPEG)[map.getOutputSizes(ImageFormat.JPEG).length - 1];
             double ratio = jpegSize.getWidth() / (double) jpegSize.getHeight();
             prevSize = pick(map.getOutputSizes(SurfaceTexture.class), 1.3e6, ratio, true, 1600);
+            final Size ps0 = prevSize;
             if (prevSize == null) prevSize = pick(map.getOutputSizes(SurfaceTexture.class), 1e9, ratio, true, 1600);
             if (prevSize == null) prevSize = map.getOutputSizes(SurfaceTexture.class)[0];
+            float[] fl = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+            camInfo = "Kamera " + id + (fl != null && fl.length > 0 ? String.format(Locale.US, " (%.1f mm)", fl[0]) : "");
             opening = true;
             cm.openCamera(id, new CameraDevice.StateCallback() {
-                public void onOpened(CameraDevice c) { cam = c; opening = false; startPreview(); }
+                public void onOpened(CameraDevice c) { cam = c; opening = false; ui.post(new Runnable() { public void run() { applyTransform(); } }); startPreview(); }
                 public void onDisconnected(CameraDevice c) { c.close(); cam = null; opening = false; }
                 public void onError(CameraDevice c, int e) { c.close(); cam = null; opening = false; }
             }, bg);

@@ -1,5 +1,6 @@
-Erste Version unter dem Namen Eolas.
+Korrekturen nach dem ersten Test:
 
-- Buchseiten fotografieren, Zip-Teile mit manifest.json erstellen, an Claude senden
-- ISBN-Scan, Seitentypen, Warnungen bei unscharfen oder dunklen Aufnahmen
-- Update-Funktion in der App
+- Vorschau war um 90 Grad gedreht und verzerrt: jetzt richtig ausgerichtet
+- Kameraauswahl: standardmaessig die Hauptkamera (groesster Sensor), wechselbar unter Mehr ... > Kamera wechseln
+- Fehlalarme bei Finger und abgeschnittenem Rand auf farbigem Tisch behoben
+- Bedienleiste kompakter, damit alle Knoepfe ohne Scrollen sichtbar sind
