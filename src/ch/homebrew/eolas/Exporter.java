@@ -1,0 +1,104 @@
+package ch.homebrew.eolas;
+
+import java.io.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.zip.*;
+import org.json.*;
+
+/** Packt ein Buch in nummerierte Zip-Teile mit manifest.json. */
+class Exporter {
+    interface Progress { void step(int done, int total); }
+
+    static final int MAX_PAGES = 80;
+    static final long MAX_BYTES = 180L * 1024 * 1024;
+
+    static List<File> run(Book b, Progress pr) throws Exception {
+        File out = b.exportDir();
+        File[] old = out.listFiles();
+        if (old != null) for (File f : old) f.delete();
+
+        // Teile bestimmen
+        List<List<Integer>> parts = new ArrayList<List<Integer>>();
+        List<Integer> cur = new ArrayList<Integer>();
+        long bytes = b.cover.length() > 0 ? new File(b.dir, b.cover).length() : 0;
+        for (int i = 0; i < b.pages.size(); i++) {
+            long s = new File(b.dir, b.pages.get(i).file).length();
+            if (!cur.isEmpty() && (cur.size() >= MAX_PAGES || bytes + s > MAX_BYTES)) {
+                parts.add(cur); cur = new ArrayList<Integer>(); bytes = 0;
+            }
+            cur.add(i); bytes += s;
+        }
+        if (!cur.isEmpty() || parts.isEmpty()) parts.add(cur);
+
+        int total = b.pages.size() + (b.cover.length() > 0 ? 1 : 0), done = 0;
+        List<File> files = new ArrayList<File>();
+        String base = Book.safe(b.title);
+        for (int k = 0; k < parts.size(); k++) {
+            File zf = new File(out, String.format(Locale.US, "%s - Teil %d von %d.zip", base, k + 1, parts.size()));
+            ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(zf)));
+            z.setLevel(0); // JPEGs lassen sich nicht weiter komprimieren
+            try {
+                put(z, "manifest.json", manifest(b, parts, k).getBytes("UTF-8"));
+                if (k == 0 && b.cover.length() > 0) {
+                    putFile(z, "cover.jpg", new File(b.dir, b.cover));
+                    if (pr != null) pr.step(++done, total);
+                }
+                for (int i : parts.get(k)) {
+                    putFile(z, String.format(Locale.US, "%04d.jpg", i + 1), new File(b.dir, b.pages.get(i).file));
+                    if (pr != null) pr.step(++done, total);
+                }
+            } finally { z.close(); }
+            files.add(zf);
+        }
+        b.exported = System.currentTimeMillis();
+        b.save();
+        return files;
+    }
+
+    static String manifest(Book b, List<List<Integer>> parts, int k) throws JSONException {
+        JSONObject j = new JSONObject();
+        j.put("format", "buchscan-1");
+        j.put("title", b.title); j.put("author", b.author); j.put("language", b.language);
+        j.put("isbn", b.isbn);
+        j.put("created", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(new Date(b.created)));
+        j.put("part", k + 1); j.put("parts", parts.size());
+        j.put("pages_total", b.pages.size());
+        j.put("default_mode", b.spread ? "spread" : "single");
+        if (b.cover.length() > 0) {
+            j.put("cover", "cover.jpg");
+            j.put("cover_in_part", 1);
+            j.put("cover_source", b.cover.startsWith("cover_online") ? "online" : "photo");
+        } else j.put("cover", JSONObject.NULL);
+        JSONArray a = new JSONArray();
+        for (int p = 0; p < parts.size(); p++) {
+            for (int i : parts.get(p)) {
+                JSONObject o = new JSONObject();
+                o.put("n", i + 1);
+                o.put("file", String.format(Locale.US, "%04d.jpg", i + 1));
+                o.put("type", b.pages.get(i).type);
+                o.put("mode", b.pages.get(i).mode);   // spread = Doppelseite, single = Einzelseite
+                o.put("part", p + 1);
+                a.put(o);
+            }
+        }
+        j.put("pages", a);
+        return j.toString(1);
+    }
+
+    static void put(ZipOutputStream z, String name, byte[] data) throws IOException {
+        z.putNextEntry(new ZipEntry(name));
+        z.write(data);
+        z.closeEntry();
+    }
+
+    static void putFile(ZipOutputStream z, String name, File f) throws IOException {
+        z.putNextEntry(new ZipEntry(name));
+        FileInputStream in = new FileInputStream(f);
+        try {
+            byte[] buf = new byte[65536]; int n;
+            while ((n = in.read(buf)) > 0) z.write(buf, 0, n);
+        } finally { in.close(); }
+        z.closeEntry();
+    }
+}

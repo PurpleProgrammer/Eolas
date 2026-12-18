@@ -1,0 +1,30 @@
+name: Release
+# Läuft nur, wenn auf dem Zweig "pakete" eine neue APK unter dist/ landet. Legt das Release v<Version> an,
+# von dem sich Eolas selbst aktualisiert. Kein Artifact-Upload, Laufzeit ca. 10 Sekunden.
+on:
+  push:
+    branches: [pakete]
+    paths: ['dist/*.apk']
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls dist/eolas-*.apk | head -n 1)
+          VER=$(basename "$APK" .apk | sed 's/^eolas-//')
+          NOTES=dist/NOTES.md
+          [ -f "$NOTES" ] || echo "Eolas $VER" > "$NOTES"
+          gh release delete "v$VER" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$VER" "$APK#eolas-$VER.apk" --title "Eolas $VER" --notes-file "$NOTES" --target "$GITHUB_SHA"

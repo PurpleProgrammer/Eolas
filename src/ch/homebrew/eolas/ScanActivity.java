@@ -1,0 +1,615 @@
+package ch.homebrew.eolas;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.*;
+import android.hardware.camera2.*;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.*;
+import android.util.Size;
+import android.view.*;
+import android.widget.*;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.ByteBuffer;
+import java.util.*;
+
+public class ScanActivity extends Activity {
+    // Daten
+    Book book;
+    SharedPreferences prefs;
+    // Kamera
+    TextureView tv;
+    CameraDevice cam;
+    CameraCaptureSession sess;
+    CaptureRequest.Builder prevB;
+    ImageReader reader;
+    CameraCharacteristics chars;
+    HandlerThread bgThread;
+    Handler bg, ui = new Handler(Looper.getMainLooper());
+    Size prevSize, jpegSize;
+    int sensorOri;
+    boolean hasAF, torch, opening;
+    volatile boolean busy, waitLock;
+    long waitSince;
+    // Zustand
+    boolean auto, coverNext, isbnMode, isbnBusy;
+    int typeIdx = 0;
+    int[] lastHash, prevHash, shotHash, curHash;
+    int stillMs = 0;
+    float blurThr;
+    File pendingFile;
+    boolean pendingCover;
+    // Oberfläche
+    FrameLayout left;
+    Overlay ov;
+    TextView info;
+    Button btnType, btnMode, btnAuto, btnShutter;
+    LinearLayout thumbs;
+    final Map<String, Bitmap> thumbCache = new HashMap<String, Bitmap>();
+
+    // ---------------------------------------------------------------- Oberfläche
+
+    class Overlay extends View {
+        List<String> warn = new ArrayList<String>();
+        String banner = "", stats = "", count = "";
+        boolean ok;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Overlay(Context c) { super(c); }
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Util.dp(getContext(), 3));
+            p.setColor(warn.isEmpty() ? 0xFF66BB6A : 0xFFFFB300);
+            float m = w * 0.04f;
+            c.drawRoundRect(new RectF(m, m, w - m, h - m), 24, 24, p);
+            boolean spread = book != null && currentSpread();
+            if (spread) {
+                p.setStrokeWidth(Util.dp(getContext(), 1.5f));
+                p.setColor(0x88FFFFFF);
+                p.setPathEffect(new DashPathEffect(new float[]{20, 14}, 0));
+                c.drawLine(w / 2f, m, w / 2f, h - m, p);
+                p.setPathEffect(null);
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setTextSize(Util.dp(getContext(), 14));
+            float y = Util.dp(getContext(), 30);
+            p.setColor(0xAA000000);
+            c.drawRect(0, 0, w, Util.dp(getContext(), 34), p);
+            p.setColor(Color.WHITE);
+            c.drawText(count, Util.dp(getContext(), 10), y - 4, p);
+            y = Util.dp(getContext(), 60);
+            if (banner.length() > 0) {
+                p.setColor(0xCC1565C0);
+                c.drawRect(0, y - Util.dp(getContext(), 22), w, y + Util.dp(getContext(), 8), p);
+                p.setColor(Color.WHITE);
+                c.drawText(banner, Util.dp(getContext(), 10), y, p);
+                y += Util.dp(getContext(), 34);
+            }
+            for (String s : warn) {
+                p.setColor(0xDDB71C1C);
+                c.drawRect(0, y - Util.dp(getContext(), 22), w, y + Util.dp(getContext(), 8), p);
+                p.setColor(Color.WHITE);
+                c.drawText(s, Util.dp(getContext(), 10), y, p);
+                y += Util.dp(getContext(), 34);
+            }
+            p.setTextSize(Util.dp(getContext(), 11));
+            p.setColor(0xAAFFFFFF);
+            c.drawText(stats, Util.dp(getContext(), 10), h - Util.dp(getContext(), 82), p);
+        }
+    }
+
+    boolean currentSpread() {
+        return book.spread;
+    }
+
+    protected void onCreate(Bundle s) {
+        super.onCreate(s);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        prefs = getSharedPreferences("scan", MODE_PRIVATE);
+        blurThr = prefs.getFloat("blurThr", 40f);
+        book = Book.load(new File(Book.root(this), getIntent().getStringExtra("book")));
+        if (book == null) { finish(); return; }
+        coverNext = book.cover.length() == 0 && book.pages.isEmpty();
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setBackgroundColor(Color.BLACK);
+
+        left = new FrameLayout(this);
+        root.addView(left, new LinearLayout.LayoutParams(0, -1, 1));
+        tv = new TextureView(this);
+        left.addView(tv, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        ov = new Overlay(this);
+        left.addView(ov, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        left.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) { fit(r - l, b - t); }
+        });
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        thumbs = new LinearLayout(this);
+        thumbs.setOrientation(LinearLayout.HORIZONTAL);
+        hs.addView(thumbs);
+        left.addView(hs, new FrameLayout.LayoutParams(-1, Util.dp(this, 72), Gravity.BOTTOM));
+
+        ScrollView panelScroll = new ScrollView(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 6));
+        panelScroll.addView(panel);
+        root.addView(panelScroll, new LinearLayout.LayoutParams(Util.dp(this, 168), -1));
+        panelScroll.setBackgroundColor(0xFF1A1A1A);
+
+        btnShutter = Util.button(this, "AUFNAHME", 0xFF2E7D32);
+        btnShutter.setTextSize(18);
+        panel.addView(btnShutter, Util.lp(this, -1, Util.dp(this, 90), 3));
+        btnShutter.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { capture(); } });
+        info = new TextView(this);
+        info.setTextColor(0xFFB0BEC5);
+        info.setTextSize(12);
+        panel.addView(info);
+        btnType = Util.button(this, "", 0xFF455A64);
+        panel.addView(btnType, Util.lp(this, -1, -2, 3));
+        btnType.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            typeIdx = (typeIdx + 1) % Book.TYPES.length; updateUi();
+        } });
+        btnMode = Util.button(this, "", 0xFF455A64);
+        panel.addView(btnMode, Util.lp(this, -1, -2, 3));
+        btnMode.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            book.spread = !book.spread; book.save(); updateUi(); ov.invalidate();
+        } });
+        btnAuto = Util.button(this, "", 0xFF455A64);
+        panel.addView(btnAuto, Util.lp(this, -1, -2, 3));
+        btnAuto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { auto = !auto; stillMs = 0; updateUi(); } });
+        Button del = Util.button(this, "Letzte löschen", 0xFFB71C1C);
+        panel.addView(del, Util.lp(this, -1, -2, 3));
+        del.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { deleteLast(); } });
+        Button more = Util.button(this, "Mehr …", 0xFF455A64);
+        panel.addView(more, Util.lp(this, -1, -2, 3));
+        more.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { menu(); } });
+        Button done = Util.button(this, "Buch fertig", 0xFF6A1B9A);
+        panel.addView(done, Util.lp(this, -1, -2, 3));
+        done.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finishBook(); } });
+        setContentView(root);
+        updateUi();
+        refreshThumbs();
+
+        tv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) { openCamera(); }
+            public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { }
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture st) { return true; }
+            public void onSurfaceTextureUpdated(SurfaceTexture st) { }
+        });
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+    }
+
+    /** Vorschau im Seitenverhältnis 4:3 einpassen. */
+    void fit(int cw, int ch) {
+        if (cw == 0 || ch == 0) return;
+        int w, h;
+        if (cw * 3 > ch * 4) { h = ch; w = ch * 4 / 3; } else { w = cw; h = cw * 3 / 4; }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.CENTER);
+        if (tv.getLayoutParams().width != w || tv.getLayoutParams().height != h) {
+            tv.setLayoutParams(lp);
+            ov.setLayoutParams(new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
+        }
+        int rot = getWindowManager().getDefaultDisplay().getRotation();
+        Matrix m = new Matrix();
+        if (rot == Surface.ROTATION_270) m.postRotate(180, w / 2f, h / 2f);
+        tv.setTransform(m);
+    }
+
+    void updateUi() {
+        btnType.setText("Typ: " + Book.TYPE_LABELS[typeIdx]);
+        btnMode.setText(book.spread ? "Doppelseite" : "Einzelseite");
+        btnAuto.setText(auto ? "Auto: AN" : "Auto: aus");
+        btnShutter.setText(coverNext ? "COVER\naufnehmen" : "AUFNAHME");
+        String c = book.title + " · " + (coverNext ? "Cover" : "Seite " + (book.pages.size() + 1)) + (book.spread ? " · Doppelseite" : " · Einzelseite");
+        ov.count = c;
+        info.setText(book.pages.size() + " Seiten" + (book.cover.length() > 0 ? " + Cover" : ""));
+        if (isbnMode) ov.banner = "ISBN: Barcode (Buchrückseite) in den Rahmen halten";
+        else if (coverNext) ov.banner = "Cover: Buch flach hinlegen, ganze Vorderseite aufnehmen";
+        else ov.banner = "";
+        ov.invalidate();
+    }
+
+    void refreshThumbs() {
+        thumbs.removeAllViews();
+        int from = Math.max(0, book.pages.size() - 14);
+        for (int i = from; i < book.pages.size(); i++) {
+            final int idx = i;
+            final Book.Page pg = book.pages.get(i);
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackgroundColor(0xFF000000);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Util.dp(this, 90), Util.dp(this, 68));
+            lp.setMargins(2, 2, 2, 2);
+            thumbs.addView(iv, lp);
+            iv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pageDialog(idx); } });
+            Bitmap cached = thumbCache.get(pg.file);
+            if (cached != null) iv.setImageBitmap(cached);
+            else {
+                final ImageView target = iv;
+                new Thread(new Runnable() { public void run() {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inSampleSize = 16;
+                    final Bitmap b = BitmapFactory.decodeFile(new File(book.dir, pg.file).getPath(), o);
+                    if (b != null) { thumbCache.put(pg.file, b); ui.post(new Runnable() { public void run() { target.setImageBitmap(b); } }); }
+                } }).start();
+            }
+        }
+        final HorizontalScrollView hs = (HorizontalScrollView) thumbs.getParent();
+        hs.post(new Runnable() { public void run() { hs.fullScroll(View.FOCUS_RIGHT); } });
+    }
+
+    void pageDialog(final int idx) {
+        final Book.Page pg = book.pages.get(idx);
+        new AlertDialog.Builder(this).setTitle("Seite " + (idx + 1) + " · " + book.typeLabel(pg.type))
+            .setItems(new String[]{"Typ ändern", "Löschen"}, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    if (w == 0) {
+                        new AlertDialog.Builder(ScanActivity.this).setTitle("Seitentyp").setItems(Book.TYPE_LABELS, new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d2, int k) { pg.type = Book.TYPES[k]; book.save(); }
+                        }).show();
+                    } else {
+                        new File(book.dir, pg.file).delete();
+                        thumbCache.remove(pg.file);
+                        book.pages.remove(idx); book.save(); lastHash = null; updateUi(); refreshThumbs();
+                    }
+                }
+            }).show();
+    }
+
+    void deleteLast() {
+        if (book.pages.isEmpty()) return;
+        Book.Page pg = book.pages.get(book.pages.size() - 1);
+        new File(book.dir, pg.file).delete();
+        thumbCache.remove(pg.file);
+        book.pages.remove(book.pages.size() - 1);
+        book.save(); lastHash = null;
+        Toast.makeText(this, "Letzte Seite gelöscht – neu aufnehmen", Toast.LENGTH_SHORT).show();
+        updateUi(); refreshThumbs();
+    }
+
+    void menu() {
+        final String[] items = {
+            "Cover aufnehmen", "ISBN-Barcode scannen", "Buchdaten bearbeiten",
+            torch ? "Taschenlampe aus" : "Taschenlampe an",
+            "Auflösung: " + (prefs.getInt("maxMp", 13) > 20 ? "Maximum (grosse Dateien)" : "12 MP (empfohlen)"),
+            "Schärfe-Schwelle: " + (int) blurThr + " (Messwert unten im Bild)"};
+        new AlertDialog.Builder(this).setItems(items, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                if (w == 0) { coverNext = true; updateUi(); }
+                else if (w == 1) { isbnMode = true; updateUi(); }
+                else if (w == 2) BookDialog.show(ScanActivity.this, book, false, new Runnable() { public void run() { updateUi(); } });
+                else if (w == 3) { torch = !torch; applyRepeating(); }
+                else if (w == 4) {
+                    prefs.edit().putInt("maxMp", prefs.getInt("maxMp", 13) > 20 ? 13 : 60).apply();
+                    closeCamera(); openCamera();
+                } else thresholdDialog();
+            }
+        }).show();
+    }
+
+    void thresholdDialog() {
+        final EditText e = new EditText(this);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        e.setText(String.valueOf((int) blurThr));
+        new AlertDialog.Builder(this).setTitle("Unschärfe-Warnung unter Messwert (höher = strenger)").setView(e)
+            .setPositiveButton("OK", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try { blurThr = Float.parseFloat(e.getText().toString()); prefs.edit().putFloat("blurThr", blurThr).apply(); } catch (Exception x) { }
+                }
+            }).setNegativeButton("Abbrechen", null).show();
+    }
+
+    void finishBook() {
+        if (book.pages.isEmpty()) { Toast.makeText(this, "Noch keine Seiten aufgenommen", Toast.LENGTH_SHORT).show(); return; }
+        new AlertDialog.Builder(this).setTitle("Buch fertig gescannt?")
+            .setMessage(book.pages.size() + " Seiten" + (book.cover.length() > 0 ? " + Cover" : ", ohne Cover") + ".\nZip-Pakete erstellen und an Claude senden?")
+            .setNegativeButton("Noch nicht", null)
+            .setPositiveButton("Ja", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    Flow.export(ScanActivity.this, book, new Runnable() { public void run() {
+                        Flow.send(ScanActivity.this, book, true);
+                        finish();
+                    } });
+                }
+            }).show();
+    }
+
+    // ---------------------------------------------------------------- Lebenszyklus
+
+    protected void onResume() {
+        super.onResume();
+        bgThread = new HandlerThread("cam");
+        bgThread.start();
+        bg = new Handler(bgThread.getLooper());
+        if (tv.isAvailable()) openCamera();
+        ui.postDelayed(tick, 400);
+    }
+
+    protected void onPause() {
+        ui.removeCallbacks(tick);
+        closeCamera();
+        if (bgThread != null) { bgThread.quitSafely(); bgThread = null; }
+        super.onPause();
+    }
+
+    public void onRequestPermissionsResult(int rc, String[] p, int[] r) {
+        if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) { if (tv.isAvailable()) openCamera(); }
+        else { Toast.makeText(this, "Ohne Kamerazugriff geht es nicht", Toast.LENGTH_LONG).show(); finish(); }
+    }
+
+    public boolean onKeyDown(int k, KeyEvent e) {
+        if (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP) {
+            if (e.getRepeatCount() == 0) capture();
+            return true;
+        }
+        return super.onKeyDown(k, e);
+    }
+
+    public boolean onKeyUp(int k, KeyEvent e) {
+        if (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP) return true;
+        return super.onKeyUp(k, e);
+    }
+
+    // ---------------------------------------------------------------- Kamera
+
+    static Size pick(Size[] sizes, double maxPixels, double ratio, boolean largest, int maxW) {
+        Size best = null;
+        for (Size s : sizes) {
+            if (s.getWidth() * (double) s.getHeight() > maxPixels) continue;
+            if (maxW > 0 && s.getWidth() > maxW) continue;
+            if (Math.abs(s.getWidth() / (double) s.getHeight() - ratio) > 0.03) continue;
+            if (best == null || s.getWidth() * s.getHeight() > best.getWidth() * best.getHeight()) best = s;
+        }
+        return best;
+    }
+
+    void openCamera() {
+        if (cam != null || opening || bg == null) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+            String id = null;
+            for (String s : cm.getCameraIdList()) {
+                CameraCharacteristics c = cm.getCameraCharacteristics(s);
+                Integer f = c.get(CameraCharacteristics.LENS_FACING);
+                if (f != null && f == CameraCharacteristics.LENS_FACING_BACK) { id = s; chars = c; break; }
+            }
+            if (id == null) { Toast.makeText(this, "Keine Rückkamera gefunden", Toast.LENGTH_LONG).show(); return; }
+            sensorOri = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
+            int[] afm = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+            hasAF = false;
+            if (afm != null) for (int m : afm) if (m == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE) hasAF = true;
+            StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            double mp = prefs.getInt("maxMp", 13) * 1000000.0 + 500000;
+            jpegSize = pick(map.getOutputSizes(ImageFormat.JPEG), mp, 4 / 3.0, true, 0);
+            if (jpegSize == null) jpegSize = pick(map.getOutputSizes(ImageFormat.JPEG), mp, 16 / 9.0, true, 0);
+            if (jpegSize == null) jpegSize = map.getOutputSizes(ImageFormat.JPEG)[map.getOutputSizes(ImageFormat.JPEG).length - 1];
+            double ratio = jpegSize.getWidth() / (double) jpegSize.getHeight();
+            prevSize = pick(map.getOutputSizes(SurfaceTexture.class), 1.3e6, ratio, true, 1600);
+            if (prevSize == null) prevSize = pick(map.getOutputSizes(SurfaceTexture.class), 1e9, ratio, true, 1600);
+            if (prevSize == null) prevSize = map.getOutputSizes(SurfaceTexture.class)[0];
+            opening = true;
+            cm.openCamera(id, new CameraDevice.StateCallback() {
+                public void onOpened(CameraDevice c) { cam = c; opening = false; startPreview(); }
+                public void onDisconnected(CameraDevice c) { c.close(); cam = null; opening = false; }
+                public void onError(CameraDevice c, int e) { c.close(); cam = null; opening = false; }
+            }, bg);
+        } catch (Exception e) {
+            opening = false;
+            Toast.makeText(this, "Kamera: " + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    void startPreview() {
+        try {
+            SurfaceTexture st = tv.getSurfaceTexture();
+            st.setDefaultBufferSize(prevSize.getWidth(), prevSize.getHeight());
+            final Surface ps = new Surface(st);
+            reader = ImageReader.newInstance(jpegSize.getWidth(), jpegSize.getHeight(), ImageFormat.JPEG, 2);
+            reader.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
+                public void onImageAvailable(ImageReader r) { saveImage(r); }
+            }, bg);
+            cam.createCaptureSession(Arrays.asList(ps, reader.getSurface()), new CameraCaptureSession.StateCallback() {
+                public void onConfigured(CameraCaptureSession s) {
+                    sess = s;
+                    try {
+                        prevB = cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                        prevB.addTarget(ps);
+                        applyRepeating();
+                    } catch (Exception e) { toast("Vorschau: " + e); }
+                }
+                public void onConfigureFailed(CameraCaptureSession s) { toast("Kamera-Sitzung fehlgeschlagen"); }
+            }, bg);
+        } catch (Exception e) { toast("Vorschau: " + e); }
+    }
+
+    void applyRepeating() {
+        if (sess == null || prevB == null) return;
+        try {
+            prevB.set(CaptureRequest.CONTROL_AF_MODE, hasAF ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE : CaptureRequest.CONTROL_AF_MODE_AUTO);
+            prevB.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+            prevB.set(CaptureRequest.FLASH_MODE, torch ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+            prevB.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+            sess.setRepeatingRequest(prevB.build(), capCb, bg);
+        } catch (Exception e) { }
+    }
+
+    final CameraCaptureSession.CaptureCallback capCb = new CameraCaptureSession.CaptureCallback() {
+        public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
+            if (!waitLock) return;
+            Integer af = res.get(CaptureResult.CONTROL_AF_STATE);
+            boolean locked = af == null || af == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
+                || af == CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED;
+            if (locked || System.currentTimeMillis() - waitSince > 2000) { waitLock = false; runStill(); }
+        }
+    };
+
+    void closeCamera() {
+        try { if (sess != null) sess.close(); } catch (Exception e) { }
+        try { if (cam != null) cam.close(); } catch (Exception e) { }
+        try { if (reader != null) reader.close(); } catch (Exception e) { }
+        sess = null; cam = null; reader = null; busy = false; waitLock = false;
+    }
+
+    void toast(final String s) { ui.post(new Runnable() { public void run() { Toast.makeText(ScanActivity.this, s, Toast.LENGTH_LONG).show(); } }); }
+
+    // ---------------------------------------------------------------- Aufnahme
+
+    void capture() {
+        if (busy || sess == null || cam == null) return;
+        busy = true;
+        shotHash = curHash;
+        pendingCover = coverNext;
+        pendingFile = pendingCover ? new File(book.dir, "cover.jpg") : new File(book.dir, book.nextName());
+        if (!hasAF) { runStill(); return; }
+        try {
+            prevB.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START);
+            waitLock = true; waitSince = System.currentTimeMillis();
+            sess.capture(prevB.build(), capCb, bg);
+            prevB.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+            bg.postDelayed(new Runnable() { public void run() { if (waitLock) { waitLock = false; runStill(); } } }, 2500);
+        } catch (Exception e) { waitLock = false; runStill(); }
+    }
+
+    int jpegOrientation() {
+        int deg = getWindowManager().getDefaultDisplay().getRotation() * 90;
+        return (sensorOri - deg + 360) % 360;
+    }
+
+    void runStill() {
+        try {
+            CaptureRequest.Builder sb = cam.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
+            sb.addTarget(reader.getSurface());
+            sb.set(CaptureRequest.CONTROL_AF_MODE, hasAF ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE : CaptureRequest.CONTROL_AF_MODE_AUTO);
+            sb.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+            sb.set(CaptureRequest.FLASH_MODE, torch ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+            sb.set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation());
+            sb.set(CaptureRequest.JPEG_QUALITY, (byte) 95);
+            sess.capture(sb.build(), new CameraCaptureSession.CaptureCallback() {
+                public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) { unlockFocus(); }
+                public void onCaptureFailed(CameraCaptureSession s, CaptureRequest r, CaptureFailure f) { busy = false; toast("Aufnahme fehlgeschlagen"); }
+            }, bg);
+        } catch (Exception e) { busy = false; toast("Aufnahme: " + e); }
+    }
+
+    void unlockFocus() {
+        try {
+            prevB.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
+            sess.capture(prevB.build(), null, bg);
+            applyRepeating();
+        } catch (Exception e) { }
+    }
+
+    void saveImage(ImageReader r) {
+        Image img = null;
+        try {
+            img = r.acquireLatestImage();
+            if (img == null) return;
+            ByteBuffer buf = img.getPlanes()[0].getBuffer();
+            byte[] bytes = new byte[buf.remaining()];
+            buf.get(bytes);
+            File target = pendingFile;
+            FileOutputStream o = new FileOutputStream(target);
+            try { o.write(bytes); } finally { o.close(); }
+            final boolean cover = pendingCover;
+            final File saved = target;
+            ui.post(new Runnable() { public void run() {
+                if (cover) { book.cover = "cover.jpg"; coverNext = false; }
+                else {
+                    Book.Page pg = new Book.Page();
+                    pg.file = saved.getName(); pg.type = Book.TYPES[typeIdx]; pg.mode = book.spread ? "spread" : "single";
+                    book.pages.add(pg);
+                    if (typeIdx != 0) typeIdx = 0;   // Sondertyp gilt nur für diese eine Seite
+                }
+                book.save();
+                lastHash = shotHash;
+                stillMs = 0;
+                busy = false;
+                vibrate();
+                updateUi();
+                refreshThumbs();
+            } });
+        } catch (Exception e) { busy = false; toast("Speichern: " + e); }
+        finally { if (img != null) img.close(); }
+    }
+
+    void vibrate() {
+        try { ((Vibrator) getSystemService(Context.VIBRATOR_SERVICE)).vibrate(40); } catch (Exception e) { }
+    }
+
+    // ---------------------------------------------------------------- Prüfungen im Livebild
+
+    final Runnable tick = new Runnable() {
+        public void run() {
+            try { analyze(); } catch (Exception e) { }
+            ui.postDelayed(this, 250);
+        }
+    };
+
+    void analyze() {
+        if (cam == null || sess == null || !tv.isAvailable() || busy) return;
+        if (isbnMode) {
+            if (isbnBusy) return;
+            final Bitmap b = tv.getBitmap(800, 600);
+            if (b == null) return;
+            isbnBusy = true;
+            new Thread(new Runnable() { public void run() {
+                final String code = Isbn.decode(b);
+                ui.post(new Runnable() { public void run() {
+                    isbnBusy = false;
+                    if (code != null && isbnMode) { isbnMode = false; vibrate(); updateUi(); onIsbn(code); }
+                } });
+            } }).start();
+            return;
+        }
+        Bitmap b = tv.getBitmap(320, 240);
+        if (b == null) return;
+        Quality.R r = Quality.analyze(b);
+        b.recycle();
+        curHash = r.hash;
+        if (prevHash != null && Quality.diff(r.hash, prevHash) < 2.5f) stillMs += 250; else stillMs = 0;
+        prevHash = r.hash;
+        boolean dup = !coverNext && lastHash != null && Quality.diff(r.hash, lastHash) < 5f;
+        List<String> w = new ArrayList<String>();
+        if (r.dark) w.add("Zu dunkel – mehr Licht oder Taschenlampe (Mehr …)");
+        if (r.finger) w.add("Finger im Bild? Seite ohne Finger halten");
+        if (r.cut) w.add("Seitenrand wird abgeschnitten – Handy höher/weiter weg");
+        if (stillMs >= 500 && r.sharp < blurThr) w.add("Unscharf – ruhig halten, Fokus abwarten");
+        if (dup) w.add("Sieht aus wie die letzte Aufnahme – umgeblättert?");
+        ov.warn = w;
+        ov.stats = String.format(Locale.US, "Schärfe %d (Schwelle %d) · Licht %d · ruhig %d ms", (int) r.sharp, (int) blurThr, (int) r.bright, stillMs);
+        ov.invalidate();
+        if (auto && w.isEmpty() && stillMs >= 900 && !busy) capture();
+    }
+
+    void onIsbn(final String code) {
+        book.isbn = code; book.save();
+        Toast.makeText(this, "ISBN " + code + " gelesen – suche Titel …", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() { public void run() {
+            final Isbn.Meta m = Isbn.lookup(code);
+            if (m.title.length() > 0) {
+                book.title = m.title; book.author = m.author;
+                if (m.language.length() > 0) book.language = m.language;
+                book.coverUrl = m.coverUrl;
+                if (book.cover.length() == 0 && m.coverUrl.length() > 0
+                    && Isbn.downloadCover(m.coverUrl, new File(book.dir, "cover_online.jpg"))) book.cover = "cover_online.jpg";
+                book.save();
+            }
+            ui.post(new Runnable() { public void run() {
+                if (m.title.length() == 0) Toast.makeText(ScanActivity.this, "Keine Online-Daten gefunden – bitte von Hand ergänzen", Toast.LENGTH_LONG).show();
+                BookDialog.show(ScanActivity.this, book, false, new Runnable() { public void run() { updateUi(); } });
+            } });
+        } }).start();
+    }
+}

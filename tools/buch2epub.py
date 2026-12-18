@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+buch2epub – Ordner mit Fotos/Scans eines Buchs  ->  EPUB
+
+Aufruf:   python buch2epub.py ORDNER [--titel "..."] [--autor "..."] [--sprache eng]
+Hochformat-Bilder gelten als Einzelseite, Querformat-Bilder als Doppelseite.
+Ein Bild, dessen Dateiname mit "cover" beginnt, wird zum Umschlag.
+"""
+import argparse, csv, difflib, html, os, re, shutil, statistics, subprocess, sys, tempfile, uuid, zipfile, datetime
+import numpy as np
+import cv2
+from PIL import Image, ImageOps
+
+try:
+    from spellchecker import SpellChecker
+except Exception:
+    SpellChecker = None
+
+IMG_EXT = ('.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.webp')
+SPELL_LANG = {'eng': 'en', 'deu': 'de', 'fra': 'fr', 'ita': 'it', 'spa': 'es', 'por': 'pt', 'nld': 'nl'}
+SMALL = {'of', 'the', 'and', 'a', 'an', 'in', 'on', 'to', 'for', 'at', 'by', 'with', 'or', 'der', 'die', 'das', 'und', 'von', 'im', 'in', 'am', 'zu', 'de', 'la', 'le', 'et'}
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+# ---------------------------------------------------------------- Bilder laden
+def load_gray(path):
+    im = ImageOps.exif_transpose(Image.open(path)).convert('L')
+    return np.array(im)
+
+
+def load_rgb(path):
+    return ImageOps.exif_transpose(Image.open(path)).convert('RGB')
+
+
+# ---------------------------------------------------------------- Bildaufbereitung
+def flatten(g):
+    """Ungleichmaessiges Licht und Schatten ausgleichen."""
+    bg = cv2.medianBlur(cv2.resize(g, None, fx=.125, fy=.125), 31)
+    bg = cv2.resize(bg, (g.shape[1], g.shape[0]), interpolation=cv2.INTER_CUBIC)
+    return cv2.divide(g, bg, scale=255)
+
+
+def _band_angle(bw, y0, y1):
+    band = bw[y0:y1]
+    best = (0, -1)
+    for a in np.arange(-8, 8.01, .25):
+        M = cv2.getRotationMatrix2D((band.shape[1] / 2, band.shape[0] / 2), a, 1)
+        r = cv2.warpAffine(band, M, (band.shape[1], band.shape[0]))
+        sc = np.var(r.sum(axis=1))
+        if sc > best[1]:
+            best = (a, sc)
+    return best
+
+
+def straighten(n):
+    """Schraeglage (auch faecherfoermig) ausgleichen."""
+    s = .25
+    small = cv2.resize(n, None, fx=s, fy=s)
+    bw = (small < 170).astype(np.uint8)
+    rows = np.where(bw.sum(axis=1) > bw.shape[1] * 0.04)[0]
+    if len(rows) < 40:
+        return n
+    top, bot = rows.min(), rows.max()
+    nb = 8
+    step = (bot - top) // nb
+    if step < 8:
+        return n
+    ang, yc = [], []
+    for k in range(nb):
+        y0 = top + k * step
+        a, _ = _band_angle(bw, y0, y0 + step)
+        ang.append(a); yc.append(y0 + step / 2)
+    ang = np.array(ang); yc = np.array(yc)
+    coef = np.polyfit(yc, ang, 1)
+    res = ang - np.polyval(coef, yc)
+    keep = np.abs(res) <= max(1.0, 2 * np.std(res))
+    if keep.sum() >= 3:
+        coef = np.polyfit(yc[keep], ang[keep], 1)
+    H, W = n.shape
+    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
+    a = np.deg2rad(np.polyval(coef, ys * s))
+    mapy = ys + np.tan(a) * (xs - W / 2)
+    return cv2.remap(n, xs, mapy.astype(np.float32), cv2.INTER_LINEAR, borderValue=255)
+
+
+def dewarp(n, anchor):
+    """Gewoelbte Textzeilen gerade ziehen. anchor: 'L' (Seite links vom Falz), 'R', 'S' (Einzelseite)."""
+    s = .25
+    small = cv2.resize(n, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    bw = (small < 175).astype(np.uint8)
+    h, w = bw.shape
+    closed = cv2.morphologyEx(bw, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (21, 1)))
+    closed = cv2.dilate(closed, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 3)))
+    num, lab, st, _ = cv2.connectedComponentsWithStats(closed)
+    lines = []
+    for k in range(1, num):
+        x, y, ww, hh, _a = st[k]
+        if ww < 0.35 * w or hh > 40:
+            continue
+        m = (lab == k) & (bw > 0)
+        xx, ys_ = [], []
+        for c in range(x, x + ww):
+            r = np.where(m[:, c])[0]
+            if len(r) >= 2:
+                xx.append(c); ys_.append(np.median(r))
+        if len(xx) < 0.3 * w:
+            continue
+        xx = np.array(xx, float); ys_ = np.array(ys_)
+        deg = 3 if (xx.max() - xx.min()) > 0.6 * w else 2
+        co = np.polyfit(xx, ys_, deg)
+        res = ys_ - np.polyval(co, xx)
+        keep = np.abs(res) < 3 * max(1, np.std(res))
+        co = np.polyfit(xx[keep], ys_[keep], deg)
+        lines.append((np.polyval(co, xx.mean()), co, xx.min(), xx.max()))
+    if len(lines) < 5:
+        return n
+    lines.sort(key=lambda t: t[0])
+    X = np.arange(w, dtype=float)
+    src, tgt = [], []
+    for yc, co, x0, x1 in lines:
+        frac = {'L': 0.15, 'R': 0.85, 'S': 0.5}[anchor]
+        tgt.append(np.polyval(co, x0 + frac * (x1 - x0)))
+        xe = np.clip(X, x0 - 0.1 * w, x1 + 0.1 * w)
+        src.append(np.polyval(co, xe))
+    src = np.array(src); tgt = np.array(tgt)
+    o = np.argsort(tgt); src = src[o]; tgt = tgt[o]
+    H, W = n.shape
+    mapy = np.zeros((h, w), np.float32)
+    yy = np.arange(h, dtype=float)
+    for c in range(w):
+        sy = np.maximum.accumulate(src[:, c])
+        v = np.interp(yy, tgt, sy)
+        v[yy < tgt[0]] = yy[yy < tgt[0]] + (sy[0] - tgt[0])
+        v[yy > tgt[-1]] = yy[yy > tgt[-1]] + (sy[-1] - tgt[-1])
+        mapy[:, c] = v
+    mapy = cv2.resize(mapy, (W, H), interpolation=cv2.INTER_CUBIC) / s
+    mapx = np.tile(np.arange(W, dtype=np.float32), (H, 1))
+    return cv2.remap(n, mapx, mapy.astype(np.float32), cv2.INTER_CUBIC, borderValue=255)
+
+
+def split_spread(g):
+    H, W = g.shape
+    band = g[int(H * .25):int(H * .7), :].astype(np.float32)
+    prof = cv2.GaussianBlur(band.mean(axis=0).reshape(1, -1), (0, 0), sigmaX=12).ravel()
+    lo, hi = int(W * .35), int(W * .65)
+    x = lo + int(np.argmin(prof[lo:hi])) - int(.03 * W)
+    left = g[int(H * .03):int(H * .97), int(W * .02):x + int(.005 * W)]
+    right = g[int(H * .03):int(H * .97), x - int(.005 * W):int(W * .98)]
+    return left, right
+
+
+def illustration_bytes(path):
+    import io
+    im = load_rgb(path)
+    im.thumbnail((1600, 2000), Image.LANCZOS)
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=86)
+    return buf.getvalue()
+
+
+def prepare_pages(files, clean_scans, types=None):
+    """Liefert Liste (Name, Bild, Typ, Bildbytes) in Lesereihenfolge."""
+    out = []
+    types = types or {}
+    for f in files:
+        base = os.path.basename(f)
+        typ = types.get(base, 'text')
+        if typ == 'blank':
+            continue
+        if typ == 'illustration':
+            out.append((base, None, typ, illustration_bytes(f)))
+            continue
+        g = load_gray(f)
+        H, W = g.shape
+        parts = []
+        if W > 1.15 * H:
+            l, r = split_spread(g)
+            parts = [(base + ' (links)', l, 'L'), (base + ' (rechts)', r, 'R')]
+        else:
+            parts = [(base, g, 'S')]
+        for name, img, anchor in parts:
+            n = flatten(img)
+            if not clean_scans:
+                try:
+                    n = dewarp(straighten(n), anchor)
+                except Exception as e:
+                    log('   Hinweis: Entzerren fehlgeschlagen bei', name, '-', e)
+            out.append((name, n, typ, None))
+    return out
+
+
+# ---------------------------------------------------------------- OCR
+def find_tesseract():
+    t = shutil.which('tesseract')
+    if t:
+        return t
+    for p in (r'C:\Program Files\Tesseract-OCR\tesseract.exe',
+              r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
+              os.path.expandvars(r'%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe')):
+        if os.path.exists(p):
+            return p
+    sys.exit('Tesseract wurde nicht gefunden. Installation: winget install -e --id UB-Mannheim.TesseractOCR')
+
+
+def ocr_lines(img, tess, lang, tmp):
+    png = os.path.join(tmp, 'seite.png')
+    ok, buf = cv2.imencode('.png', img)
+    buf.tofile(png)
+    base = os.path.join(tmp, 'seite')
+    flags = 0x08000000 if os.name == 'nt' else 0
+    subprocess.run([tess, png, base, '-l', lang, '--psm', '4', 'tsv'], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+    rows = list(csv.DictReader(open(base + '.tsv', encoding='utf8'), delimiter='\t', quoting=csv.QUOTE_NONE))
+    groups = {}
+    for r in rows:
+        if r['level'] != '5' or not r['text'].strip():
+            continue
+        groups.setdefault((r['block_num'], r['par_num'], r['line_num']), []).append(r)
+    out = []
+    for ws in groups.values():
+        ws.sort(key=lambda r: int(r['left']))
+        out.append(dict(
+            text=' '.join(w['text'] for w in ws),
+            left=min(int(w['left']) for w in ws),
+            right=max(int(w['left']) + int(w['width']) for w in ws),
+            top=min(int(w['top']) for w in ws),
+            bottom=max(int(w['top']) + int(w['height']) for w in ws),
+            h=statistics.median(int(w['height']) for w in ws),
+            conf=sum(float(w['conf']) for w in ws) / len(ws)))
+    out.sort(key=lambda l: l['top'])
+    return out
+
+
+# ---------------------------------------------------------------- Textaufbau
+def norm_key(t):
+    return re.sub(r'[^a-zäöüß]', '', t.lower())
+
+
+def remove_furniture(pages):
+    """Kopfzeilen (wiederholt) und Seitenzahlen entfernen."""
+    n = len(pages)
+    for p in pages:
+        p['lines'] = [l for l in p['lines'] if not (l['conf'] < 50 or (l['conf'] < 60 and len(l['text']) < 8))]
+    firsts = []
+    for p in pages:
+        L = p['lines']
+        if L and L[0]['top'] < 0.3 * p['H']:
+            firsts.append((norm_key(L[0]['text']), p))
+    clusters = []
+    for key, p in firsts:
+        if len(key) < 3:
+            continue
+        for c in clusters:
+            if difflib.SequenceMatcher(None, c['key'], key).ratio() > 0.8:
+                c['pages'].append(p); break
+        else:
+            clusters.append(dict(key=key, pages=[p]))
+    headers = [c for c in clusters if len(c['pages']) >= max(2, int(0.2 * n))]
+    for c in headers:
+        for p in c['pages']:
+            L = p['lines']
+            if not L:
+                continue
+            mh = statistics.median(l['h'] for l in L)
+            if L[0]['h'] <= 1.2 * mh:      # Kopfzeilen sind klein; groessere Zeile = Kapitelueberschrift
+                p['lines'] = L[1:]
+    num = re.compile(r'^\W*[0-9ivxlIl]{1,5}\W*$')
+    for p in pages:
+        L = [l for l in p['lines'] if not (l['conf'] < 60 and len(l['text']) < 8)]
+        if L and num.match(L[0]['text'].strip()) and L[0]['top'] < 0.3 * p['H'] and re.search(r'\d', L[0]['text']):
+            L = L[1:]
+        if L and num.match(L[-1]['text'].strip()) and re.search(r'\d', L[-1]['text']):
+            L = L[:-1]
+        p['lines'] = L
+
+
+def title_case(t):
+    words = t.lower().split()
+    return ' '.join(w if (i and w in SMALL) else w[:1].upper() + w[1:] for i, w in enumerate(words))
+
+
+def fix_quotes(t):
+    t = t.replace('~', '–').replace(' — ', ' – ').replace('—', '–')
+    t = re.sub(r"(\w)'(\w)", r"\1’\2", t)
+    t = re.sub(r'(^|[\s(\[–])\'(?=\S)', r'\1‘', t)
+    t = t.replace("'", '’')
+    t = re.sub(r'(^|[\s(\[–])"(?=\S)', r'\1“', t)
+    t = t.replace('"', '”')
+    return t
+
+
+def build_blocks(pages, spell, report):
+    blocks = []     # ('h', text) | ('sub', text) | ('p', text)
+    cur = None
+    kept_hyphens = []
+
+    def flush():
+        nonlocal cur
+        if cur:
+            blocks.append(('p', cur)); cur = None
+
+    def add(text, new):
+        nonlocal cur
+        if new or cur is None:
+            flush(); cur = text; return
+        if cur.endswith('-') and text[:1].islower():
+            head = cur[:-1]
+            last = re.findall(r"[A-Za-zÄÖÜäöüß]+$", head)
+            first = re.match(r"[A-Za-zÄÖÜäöüß]+", text)
+            joined = (last[0] + first.group(0)).lower() if last and first else ''
+            keep = False
+            if spell and last and first and joined not in spell and last[0].lower() in spell and first.group(0).lower() in spell:
+                keep = True
+            if keep:
+                kept_hyphens.append(last[0] + '-' + first.group(0)); cur = cur + text
+            else:
+                cur = head + text
+        else:
+            cur += ' ' + text
+
+    for p in pages:
+        if p.get('image'):
+            flush()
+            blocks.append(('img', p['image']))
+            continue
+        L = p['lines']
+        if not L:
+            continue
+        W = p['W']
+        wide = [l for l in L if (l['right'] - l['left']) > 0.5 * max(x['right'] - x['left'] for x in L)]
+        bl = min(l['left'] for l in wide) if wide else min(l['left'] for l in L)
+        br = max(l['right'] for l in wide) if wide else max(l['right'] for l in L)
+        cx = (bl + br) / 2; bw = br - bl
+        lefts = sorted(l['left'] for l in L)
+        body_left = statistics.median(lefts[:max(3, len(lefts) // 2)])
+        hs = [l['h'] for l in L]; mh = statistics.median(hs)
+        pitches = [L[i + 1]['top'] - L[i]['top'] for i in range(len(L) - 1) if 0 < L[i + 1]['top'] - L[i]['top'] < 3 * mh]
+        pitch = statistics.median(pitches) if pitches else 1.6 * mh
+        head_done = False
+        i = 0
+        first_line = True
+        while i < len(L):
+            l = L[i]
+            letters = [c for c in l['text'] if c.isalpha()]
+            is_head = (len(letters) >= 3 and sum(c.isupper() for c in letters) / len(letters) >= 0.9
+                       and abs((l['left'] + l['right']) / 2 - cx) < 0.12 * max(bw, 1) and (l['right'] - l['left']) < 0.85 * bw)
+            if is_head:
+                parts = [l['text']]
+                j = i + 1
+                while j < len(L) and (L[j]['top'] - L[j - 1]['bottom']) < 1.6 * mh:
+                    lj = L[j]; lt = [c for c in lj['text'] if c.isalpha()]
+                    if len(lt) >= 3 and sum(c.isupper() for c in lt) / len(lt) >= 0.9 and abs((lj['left'] + lj['right']) / 2 - cx) < 0.12 * max(bw, 1):
+                        parts.append(lj['text']); j += 1
+                    else:
+                        break
+                flush()
+                txt = title_case(' '.join(parts))
+                blocks.append(('sub' if head_done else 'h', txt))
+                head_done = True
+                i = j; first_line = False
+                continue
+            indent = (l['left'] - body_left) > 0.022 * W
+            gap = (l['top'] - L[i - 1]['top']) if i > 0 else 0
+            big_gap = i > 0 and gap > 1.7 * pitch
+            new = indent or big_gap or (first_line and cur is None)
+            if new and cur is not None and l['text'][:1].islower():
+                new = False
+            add(fix_quotes(l['text']), new)
+            first_line = False
+            i += 1
+        # Seitenende: Absatz bleibt offen (kann auf naechster Seite weitergehen)
+    flush()
+    report['hyphens'] = kept_hyphens
+    return blocks
+
+
+# ---------------------------------------------------------------- EPUB
+def split_chapters(blocks, book_title):
+    chapters = []
+    cur = None
+    for kind, text in blocks:
+        if kind == 'h':
+            cur = dict(title=text, blocks=[]); chapters.append(cur)
+        else:
+            if cur is None:
+                cur = dict(title=None, blocks=[]); chapters.append(cur)
+            cur['blocks'].append((kind, text))
+    if chapters and chapters[0]['title'] is None:
+        chapters[0]['title'] = book_title
+    return chapters
+
+
+CSS = '''html{font-size:100%}
+body{font-family:Georgia,"Times New Roman",serif;line-height:1.45;margin:0 5%;hyphens:auto;-webkit-hyphens:auto}
+h1{font-size:1.4em;text-align:center;font-weight:normal;letter-spacing:.1em;text-transform:uppercase;margin:2.5em 0 1em;page-break-after:avoid}
+p{margin:0;text-align:justify;text-indent:1.2em}
+p.first,p.sub{text-indent:0}
+div.ill{text-align:center;margin:1em 0;page-break-inside:avoid}
+div.ill img{max-width:100%;max-height:95vh}
+p.sub{text-align:center;letter-spacing:.1em;text-transform:uppercase;font-size:.9em;margin-bottom:1.5em}
+'''
+
+
+def xhtml(title, body, cls=''):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'
+            '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="LANG" xml:lang="LANG">\n'
+            '<head><meta charset="utf-8"/><title>%s</title><link rel="stylesheet" type="text/css" href="style.css"/></head>\n'
+            '<body%s>\n%s\n</body>\n</html>\n') % (html.escape(title), cls, body)
+
+
+def crop_cover(path):
+    im = load_rgb(path)
+    a = np.array(im)
+    h, w = a.shape[:2]
+    m = max(8, int(0.03 * min(h, w)))
+    border = np.concatenate([a[:m].reshape(-1, 3), a[-m:].reshape(-1, 3), a[:, :m].reshape(-1, 3), a[:, -m:].reshape(-1, 3)])
+    bg = np.median(border, axis=0)
+    dist = np.linalg.norm(a.astype(np.float32) - bg, axis=2)
+    mask = (dist > 60).astype(np.uint8) * 255
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((41, 41), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((61, 61), np.uint8))
+    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if cnts:
+        c = max(cnts, key=cv2.contourArea)
+        x, y, bw, bh = cv2.boundingRect(c)
+        if bw * bh > 0.25 * w * h:
+            ix, iy = int(0.02 * bw), int(0.02 * bh)
+            im = im.crop((x + ix, y + iy, x + bw - ix, y + bh - iy))
+    im.thumbnail((1400, 1900), Image.LANCZOS)
+    import io
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=86)
+    return buf.getvalue()
+
+
+def write_epub(out, title, author, lang_code, chapters, cover_bytes, isbn=''):
+    uid = 'urn:uuid:' + str(uuid.uuid4())
+    now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    files = []
+    images = []
+    for i, ch in enumerate(chapters, 1):
+        body = ['<section epub:type="chapter"><h1>%s</h1>' % html.escape(ch['title'] or title)]
+        first = True
+        for kind, text in ch['blocks']:
+            if kind == 'img':
+                images.append(text)
+                body.append('<div class="ill"><img src="bild%03d.jpg" alt="Illustration"/></div>' % len(images))
+                first = True
+                continue
+            cls = 'sub' if kind == 'sub' else ('first' if first else '')
+            body.append('<p%s>%s</p>' % (' class="%s"' % cls if cls else '', html.escape(text, quote=False)))
+            first = kind == 'sub'
+        body.append('</section>')
+        files.append(('kap%03d.xhtml' % i, ch['title'] or title, xhtml(ch['title'] or title, '\n'.join(body)).replace('LANG', lang_code)))
+    manifest = ''.join('<item id="k%d" href="%s" media-type="application/xhtml+xml"/>' % (i, f) for i, (f, _, _) in enumerate(files))
+    manifest += ''.join('<item id="img%d" href="bild%03d.jpg" media-type="image/jpeg"/>' % (i, i) for i in range(1, len(images) + 1))
+    spine = ''.join('<itemref idref="k%d"/>' % i for i in range(len(files)))
+    cover_items = cover_spine = cover_meta = ''
+    if cover_bytes:
+        cover_items = ('<item id="cover-img" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>'
+                       '<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>')
+        cover_spine = '<itemref idref="cover"/>'
+        cover_meta = '<meta name="cover" content="cover-img"/>'
+    opf = ('<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="%s">\n'
+           '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">%s</dc:identifier><dc:title>%s</dc:title>'
+           '<dc:creator>%s</dc:creator><dc:language>%s</dc:language>%s%s<meta property="dcterms:modified">%s</meta></metadata>\n'
+           '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+           '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>%s%s</manifest>\n'
+           '<spine toc="ncx">%s%s</spine></package>\n') % (lang_code, uid, html.escape(title), html.escape(author), lang_code, ('<dc:identifier>urn:isbn:%s</dc:identifier>' % isbn) if isbn else '', cover_meta, now, cover_items, manifest, cover_spine, spine)
+    nav_li = ''.join('<li><a href="%s">%s</a></li>' % (f, html.escape(t)) for f, t, _ in files)
+    nav = xhtml('Inhalt', '<nav epub:type="toc" id="toc"><h1>Contents</h1><ol style="list-style:none;padding-left:0">%s</ol></nav>' % nav_li).replace('LANG', lang_code)
+    ncx = ('<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="%s"/></head>'
+           '<docTitle><text>%s</text></docTitle><navMap>' % (uid, html.escape(title)))
+    for i, (f, t, _) in enumerate(files, 1):
+        ncx += '<navPoint id="n%d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="%s"/></navPoint>' % (i, i, html.escape(t), f)
+    ncx += '</navMap></ncx>'
+    container = ('<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
+                 '<rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+    with zipfile.ZipFile(out, 'w') as z:
+        z.writestr(zipfile.ZipInfo('mimetype'), 'application/epub+zip', compress_type=zipfile.ZIP_STORED)
+        z.writestr('META-INF/container.xml', container, zipfile.ZIP_DEFLATED)
+        z.writestr('OEBPS/content.opf', opf, zipfile.ZIP_DEFLATED)
+        z.writestr('OEBPS/nav.xhtml', nav, zipfile.ZIP_DEFLATED)
+        z.writestr('OEBPS/toc.ncx', ncx, zipfile.ZIP_DEFLATED)
+        z.writestr('OEBPS/style.css', CSS, zipfile.ZIP_DEFLATED)
+        if cover_bytes:
+            z.writestr('OEBPS/cover.jpg', cover_bytes, zipfile.ZIP_STORED)
+            z.writestr('OEBPS/cover.xhtml', xhtml('Cover', '<div style="text-align:center"><img src="cover.jpg" alt="Cover" style="max-width:100%;max-height:100vh"/></div>', ' epub:type="cover"').replace('LANG', lang_code), zipfile.ZIP_DEFLATED)
+        for f, _, c in files:
+            z.writestr('OEBPS/' + f, c, zipfile.ZIP_DEFLATED)
+        for i, data in enumerate(images, 1):
+            z.writestr('OEBPS/bild%03d.jpg' % i, data, zipfile.ZIP_STORED)
+
+
+# ---------------------------------------------------------------- Pruefbericht
+def make_report(path, pages, blocks, spell, report):
+    out = ['PRUEFBERICHT  (%s)' % datetime.datetime.now().strftime('%d.%m.%Y %H:%M'), '']
+    wc = [sum(len(l['text'].split()) for l in p['lines']) for p in pages]
+    med = statistics.median(wc) if wc else 0
+    sus = [p['name'] for p, c in zip(pages, wc) if med and c < 0.35 * med]
+    out.append('Seiten mit auffaellig wenig Text (leer, Titelseite oder Bild?):')
+    out += ['  - ' + s for s in sus] or ['  (keine)']
+    out.append('')
+    lows = []
+    for p in pages:
+        for l in p['lines']:
+            if l['conf'] < 80 and len(l['text']) > 6:
+                lows.append('  %s: [%.0f %%] %s' % (p['name'], l['conf'], l['text'][:90]))
+    out.append('Zeilen mit unsicherer Erkennung (bitte mit dem Buch vergleichen):')
+    out += lows[:80] or ['  (keine)']
+    out.append('')
+    if spell:
+        text = ' '.join(t for k, t in blocks if k != 'img')
+        unk = {}
+        for m in re.finditer(r"[A-Za-zÄÖÜäöüß]+(?:[’'][a-z]+)?", text):
+            w = m.group(0)
+            base = re.sub(r"[’'](s|t|ll|d|re|ve|m)$", '', w).lower()
+            if len(base) > 2 and base not in spell and not w[0].isupper():
+                unk.setdefault(w, [0, text[max(0, m.start() - 30):m.end() + 25]])[0] += 1
+        out.append('Woerter, die nicht im Woerterbuch stehen (Tippfehler oder Dialekt/Eigenname?):')
+        out += ['  %-18s x%d   ...%s...' % (w, c, ctx.replace('\n', ' ')) for w, (c, ctx) in sorted(unk.items())] or ['  (keine)']
+        out.append('')
+        out.append('Am Zeilenende getrennte Woerter, bei denen der Bindestrich bleibt:')
+        out += ['  ' + h for h in report.get('hyphens', [])] or ['  (keine)']
+    else:
+        out.append('(Rechtschreibpruefung nicht installiert: pip install pyspellchecker)')
+    open(path, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+
+
+# ---------------------------------------------------------------- Hauptprogramm
+def main():
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
+    ap = argparse.ArgumentParser(description='Buchfotos (Ordner oder Zip-Teile der Buch-Scanner-App) -> EPUB')
+    ap.add_argument('eingabe', nargs='+', help='Ordner mit Bildern, Ordner mit Zip-Teilen oder die Zip-Dateien selbst')
+    ap.add_argument('--titel')
+    ap.add_argument('--autor')
+    ap.add_argument('--sprache', help='Tesseract-Sprache: eng, deu, fra ... (Standard: aus manifest.json, sonst eng)')
+    ap.add_argument('--cover-erstes', action='store_true', help='erstes Bild ist der Umschlag')
+    ap.add_argument('--sauber', action='store_true', help='Scans bereits entzerrt (z. B. vFlat): nur Licht ausgleichen')
+    ap.add_argument('--ausgabe', help='Zieldatei .epub (Standard: neben der Eingabe)')
+    a = ap.parse_args()
+
+    ein = [os.path.abspath(x.strip('"')) for x in a.eingabe]
+    work = tempfile.mkdtemp(prefix='b2e_in_')
+    zips = []
+    for x in ein:
+        if os.path.isdir(x):
+            zips += sorted(os.path.join(x, f) for f in os.listdir(x) if f.lower().endswith('.zip'))
+        elif x.lower().endswith('.zip'):
+            zips.append(x)
+    folder = ein[0] if os.path.isdir(ein[0]) else os.path.dirname(ein[0])
+    if zips:
+        for z in zips:
+            with zipfile.ZipFile(z) as zf:
+                zf.extractall(work)
+        folder = work
+    elif not os.path.isdir(ein[0]):
+        sys.exit('Eingabe ist weder Ordner noch Zip.')
+    man = {}
+    mp = os.path.join(folder, 'manifest.json')
+    if os.path.exists(mp):
+        import json
+        man = json.load(open(mp, encoding='utf-8'))
+        log('Manifest: %s, %s Seiten, %s Teil(e)' % (man.get('title'), man.get('pages_total'), man.get('parts')))
+    types = {}
+    files = []
+    if man.get('pages'):
+        for pg in sorted(man['pages'], key=lambda q: q['n']):
+            fp = os.path.join(folder, pg['file'])
+            if os.path.exists(fp):
+                files.append(fp); types[pg['file']] = pg.get('type', 'text')
+            else:
+                log('Hinweis: Datei fehlt (Zip-Teil nicht dabei?):', pg['file'])
+    else:
+        files = sorted(os.path.join(folder, f) for f in os.listdir(folder)
+                       if f.lower().endswith(IMG_EXT) and not f.lower().startswith(('cover', 'umschlag')))
+    if not files:
+        sys.exit('Keine Bilder gefunden.')
+    cover = None
+    cp = os.path.join(folder, 'cover.jpg')
+    if os.path.exists(cp):
+        cover = cp
+    else:
+        for f in sorted(os.listdir(folder)):
+            if f.lower().startswith(('cover', 'umschlag')) and f.lower().endswith(IMG_EXT):
+                cover = os.path.join(folder, f); break
+    if cover is None and a.cover_erstes:
+        cover = files.pop(0)
+    title = a.titel or man.get('title') or os.path.basename(folder)
+    author = a.autor or man.get('author') or 'Unbekannt'
+    lang = a.sprache or man.get('language') or 'eng'
+    isbn = man.get('isbn') or ''
+    code = {'eng': 'en', 'deu': 'de', 'fra': 'fr', 'ita': 'it', 'spa': 'es'}.get(lang, lang[:2])
+    if a.ausgabe:
+        out = a.ausgabe
+    else:
+        outdir = os.path.dirname(zips[0]) if zips else os.path.dirname(folder)
+        out = os.path.join(outdir, re.sub(r'[^\w\- .]', '', title) + '.epub')
+    tess = find_tesseract()
+    spell = None
+    if SpellChecker and lang in SPELL_LANG:
+        spell = SpellChecker(language=SPELL_LANG[lang])
+
+    log('Bilder: %d%s' % (len(files), ', Umschlag: ' + os.path.basename(cover) if cover else ''))
+    log('1/3 Seiten aufbereiten ...')
+    prepared = prepare_pages(files, a.sauber, types)
+    log('2/3 Text erkennen (%d Seiten) ...' % len(prepared))
+    pages = []
+    tdir = None
+    if not tempfile.gettempdir().isascii():       # Tesseract mag keine Umlaute im Pfad
+        tdir = os.path.join(os.environ.get('SystemDrive', 'C:') + os.sep, 'b2e_tmp')
+        os.makedirs(tdir, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tdir) as tmp:
+        for i, (name, img, typ, imgbytes) in enumerate(prepared, 1):
+            if imgbytes is not None:
+                pages.append(dict(name=name, W=1, H=1, lines=[], image=imgbytes))
+                log('   Seite %d/%d  %s  (Illustration)' % (i, len(prepared), name))
+                continue
+            H, W = img.shape
+            lines = ocr_lines(img, tess, lang, tmp)
+            pages.append(dict(name=name, W=W, H=H, lines=lines))
+            log('   Seite %d/%d  %s  (%d Zeilen)' % (i, len(prepared), name, len(lines)))
+    log('3/3 EPUB bauen ...')
+    remove_furniture(pages)
+    report = {}
+    blocks = build_blocks(pages, spell, report)
+    chapters = split_chapters(blocks, title)
+    cover_bytes = crop_cover(cover) if cover else None
+    write_epub(out, title, author, code, chapters, cover_bytes, isbn)
+    rep = os.path.splitext(out)[0] + ' - Pruefbericht.txt'
+    make_report(rep, pages, blocks, spell, report)
+    log('\nFertig:  ' + out)
+    log('Bericht: ' + rep)
+    log('Kapitel: ' + ', '.join(c['title'] for c in chapters))
+    shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == '__main__':
+    main()
