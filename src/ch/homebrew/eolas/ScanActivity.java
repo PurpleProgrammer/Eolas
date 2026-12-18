@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.hardware.camera2.*;
 import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.AudioAttributes;
 import android.media.Image;
 import android.media.ImageReader;
 import android.os.*;
@@ -242,9 +243,10 @@ public class ScanActivity extends Activity {
         btnMode.setText(book.spread ? "Doppelseite" : "Einzelseite");
         btnAuto.setText(auto ? "Auto: AN" : "Auto: aus");
         btnShutter.setText(coverNext ? "COVER\naufnehmen" : "AUFNAHME");
-        String c = book.title + " · " + (coverNext ? "Cover" : "Seite " + (book.pages.size() + 1)) + (book.spread ? " · Doppelseite" : " · Einzelseite");
+        int nb = book.pageCount();
+        String c = book.title + " · " + (coverNext ? "Cover" : (book.spread ? "Seiten " + (nb + 1) + "–" + (nb + 2) : "Seite " + (nb + 1)));
         ov.count = c;
-        info.setText(book.pages.size() + " Seiten" + (book.cover.length() > 0 ? " + Cover" : ""));
+        info.setText(book.pages.size() + " Fotos · " + book.pageCount() + " Seiten" + (book.cover.length() > 0 ? " + Cover" : ""));
         if (isbnMode) ov.banner = "ISBN: Barcode (Buchrückseite) in den Rahmen halten";
         else if (coverNext) ov.banner = "Cover: Buch flach hinlegen, ganze Vorderseite aufnehmen";
         else ov.banner = "";
@@ -259,7 +261,7 @@ public class ScanActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         final HorizontalScrollView hs2 = new HorizontalScrollView(this);
         hs2.addView(row);
-        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle(book.pages.size() + " Seiten – tippen zum Ändern oder Löschen")
+        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle(book.pages.size() + " Fotos (" + book.pageCount() + " Seiten) – tippen zum Ändern oder Löschen")
             .setView(hs2).setPositiveButton("Schliessen", null).create();
         fillThumbs(row, dlg);
         dlg.show();
@@ -365,10 +367,20 @@ public class ScanActivity extends Activity {
             }).setNegativeButton("Abbrechen", null).show();
     }
 
+    /** Einfache Kontrolle vor dem Packen: was fehlt noch? */
+    String vergessen() {
+        StringBuilder sb = new StringBuilder();
+        if (book.cover.length() == 0) sb.append("\n• Cover fehlt (Mehr … → Cover aufnehmen oder ISBN scannen)");
+        if (book.title.equals("Neues Buch") || book.title.equals("Unbenannt")) sb.append("\n• Titel ist noch nicht gesetzt");
+        if (book.author.length() == 0) sb.append("\n• Autor fehlt");
+        if (book.pages.size() < 3) sb.append("\n• nur " + book.pages.size() + " Foto(s) aufgenommen");
+        return sb.length() == 0 ? "Nichts Auffälliges." : "Noch offen:" + sb;
+    }
+
     void finishBook() {
         if (book.pages.isEmpty()) { Toast.makeText(this, "Noch keine Seiten aufgenommen", Toast.LENGTH_SHORT).show(); return; }
         new AlertDialog.Builder(this).setTitle("Buch fertig gescannt?")
-            .setMessage(book.pages.size() + " Seiten" + (book.cover.length() > 0 ? " + Cover" : ", ohne Cover") + ".\nZip-Pakete erstellen und an Claude senden?")
+            .setMessage(book.pages.size() + " Fotos = " + book.pageCount() + " Buchseiten" + (book.cover.length() > 0 ? " + Cover" : "") + ".\n" + vergessen() + "\nZip-Pakete erstellen und an Claude senden?")
             .setNegativeButton("Noch nicht", null)
             .setPositiveButton("Ja", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
@@ -535,6 +547,7 @@ public class ScanActivity extends Activity {
     void capture() {
         if (busy || sess == null || cam == null) return;
         busy = true;
+        vibrate();
         shotHash = curHash;
         pendingCover = coverNext;
         pendingFile = pendingCover ? new File(book.dir, "cover.jpg") : new File(book.dir, book.nextName());
@@ -603,7 +616,7 @@ public class ScanActivity extends Activity {
                 moved = false;
                 stillMs = 0;
                 busy = false;
-                vibrate();
+                vibrateSaved();
                 updateUi();
                 refreshThumbs();
             } });
@@ -611,8 +624,19 @@ public class ScanActivity extends Activity {
         finally { if (img != null) img.close(); }
     }
 
-    void vibrate() {
-        try { ((Vibrator) getSystemService(Context.VIBRATOR_SERVICE)).vibrate(40); } catch (Exception e) { }
+    /** Kurzer Impuls beim Auslösen. */
+    void vibrate() { buzz(new long[]{0, 35}); }
+
+    /** Doppelter Impuls, wenn das Foto gespeichert ist. */
+    void vibrateSaved() { buzz(new long[]{0, 45, 70, 45}); }
+
+    void buzz(long[] pattern) {
+        try {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+            v.vibrate(pattern, -1, aa);
+        } catch (Exception e) { }
     }
 
     // ---------------------------------------------------------------- Prüfungen im Livebild

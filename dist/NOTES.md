@@ -1,6 +1,6 @@
-Aufraeumen der Aufnahmeansicht:
+Neu in 0.3.0:
 
-- Hinweise (dunkel, Finger, Rand, unscharf) sind standardmaessig aus; einschaltbar unter Mehr ... > Hinweise im Bild, dann nur als schmale Zeile am unteren Bildrand
-- Meldung "Sieht aus wie die letzte Aufnahme" entfernt
-- Auto-Ausloeser wartet stattdessen auf eine Bewegung nach der letzten Aufnahme (Umblaettern) und ein ruhiges Bild
-- Die Fotoleiste ueber dem Bild ist weg; alle Seiten ansehen, aendern oder loeschen ueber den Knopf "Seiten ansehen"
+- Haptik: kurzer Impuls beim Ausloesen, doppelter Impuls wenn das Foto gespeichert ist
+- Doppelseiten zaehlen als 2 Seiten (Anzeige "Seiten 5-6", Fotos und Seiten getrennt, auch im Manifest)
+- Vor dem Packen zeigt Eolas, was noch offen ist (Cover, Titel, Autor)
+- Umwandlung zum EPUB prueft die Vollstaendigkeit (fehlende Zip-Teile oder Fotos, Luecken in den Seitenzahlen, Cover) und meldet, was fehlt
