@@ -35,6 +35,6 @@ The version lives in `VERSION` (x.y.z); the version code is x·10000 + y·100 + 
 Strings live in `res/values/strings.xml` (English, default) and `res/values-de/strings.xml` (German).
 
 ## Publish (app update)
-1. Raise `VERSION`, build, write `dist/NOTES.md` with the changes.
-2. Push `dist/eolas-<version>.apk` and `dist/NOTES.md` to the `pakete` branch.
-3. The workflow `.github/workflows/release.yml` creates the release `v<version>`. Eolas picks it up on next start.
+1. Raise `VERSION`, commit and push to `main`.
+2. Write the release notes into a file and run `tools/release.sh /path/to/eolas.jks notes.md`. It builds the APK and creates the release `v<version>` on GitHub with the APK attached (`--draft` for a test). No extra branch, no workflow.
+3. Eolas finds the release via "latest release" on next start or with "Check for updates".

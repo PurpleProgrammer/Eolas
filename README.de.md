@@ -31,6 +31,6 @@ Benötigt: `aapt`, `apksigner`, `zipalign`, `dalvik-exchange`, `android-sdk-plat
 Die Version steht in `VERSION` (x.y.z); der Versionscode ist x·10000 + y·100 + z. **Den Signaturschlüssel `eolas.jks` nicht ins Repo legen** (`.gitignore`), sonst ist kein Update über die bisherige Installation mehr möglich. Das Passwort steht in `EOLAS_KS_PASS` (Standard siehe `build.sh`).
 
 ## Veröffentlichen (Update für die App)
-1. `VERSION` erhöhen, bauen, `dist/NOTES.md` mit den Änderungen schreiben.
-2. `dist/eolas-<Version>.apk` und `dist/NOTES.md` auf den Zweig `pakete` pushen.
-3. Der Workflow `.github/workflows/release.yml` legt das Release `v<Version>` an. Eolas erkennt es beim nächsten Start.
+1. `VERSION` erhöhen, committen und auf `main` pushen.
+2. Die Änderungen in eine Datei schreiben und `tools/release.sh /pfad/zu/eolas.jks notes.md` ausführen. Das Skript baut die APK und legt auf GitHub das Release `v<Version>` mit der APK an (`--draft` für einen Test). Kein eigener Zweig, kein Workflow.
+3. Eolas findet das Release über «neuestes Release» beim nächsten Start oder mit «Nach Updates suchen».
