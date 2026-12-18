@@ -13,7 +13,7 @@ The app UI is English by default and switches to German automatically when the p
 - A short vibration pulse after each photo is saved
 - Scan the ISBN barcode and fetch title, author, language and cover online (Open Library, Google Books)
 - Several books in progress, free-space display, screen stays on
-- "Book finished" creates zip parts (at most 80 photos or 28 MB each; packed copies with at most 3600 px and JPEG quality 85, the originals stay untouched) and sends them over Wi-Fi to the Eolas receiver on the PC (`tools/eolas-receiver.py`), into `<books folder>\<Book title>\scans`. Afterwards only the short request text is shared to Claude ("Send to" the project "E-Books"). "More …" → "Share menu" still shares the zips directly
+- "Book finished" creates zip parts (original photos in full resolution, at most 80 photos per part) and sends them over Wi-Fi to the Eolas receiver on the PC (`tools/eolas-receiver.py`), into `<books folder>\<Book title>\scans`. Afterwards only the short request text is shared to Claude ("Send to" the project "E-Books"). "More …" → "Share menu" still shares the zips directly; for that, Eolas repacks shrunken copies (at most 3600 px, JPEG quality 85, below 28 MB per part, batches of 20) because Claude takes at most 30 MB per file and 20 files per message
 - Before packing, the app warns about anything forgotten (cover, title, author, too few photos)
 - Photos are only deleted after explicit confirmation
 - **Update function:** Eolas checks the latest GitHub release at start (at most every 12 hours) and on demand ("Check for updates"), downloads the APK and starts the installation.

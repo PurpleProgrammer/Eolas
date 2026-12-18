@@ -12,7 +12,7 @@ Android-App (Irisch für «Wissen, Information»): Bücher mit der Handykamera s
 - Seitentypen (Text, Illustration, Inhaltsverzeichnis, leer, Fussnoten, Titelseite), Doppel- oder Einzelseite
 - ISBN-Barcode scannen und Titel, Autor, Sprache und Cover online holen (Open Library, Google Books)
 - Mehrere Bücher in Arbeit, freier Speicher, Bildschirm bleibt an
-- «Buch fertig» erstellt Zip-Teile (je höchstens 80 Seiten oder 28 MB; verkleinerte Kopien mit höchstens 3600 px und JPEG-Qualität 85, die Originale bleiben unverändert) und schickt sie per WLAN an den Eolas-Empfänger auf dem PC (`tools/eolas-receiver.py`), nach `<Bücherordner>\<Buchtitel>\scans`. Danach wird nur noch der kurze Auftragstext an Claude geteilt («Senden an» das Projekt «E-Books»). «Mehr …» → «Teilen-Menü» teilt die Zips weiterhin direkt
+- «Buch fertig» erstellt Zip-Teile (Originalfotos in voller Auflösung, höchstens 80 Fotos pro Teil) und schickt sie per WLAN an den Eolas-Empfänger auf dem PC (`tools/eolas-receiver.py`), nach `<Bücherordner>\<Buchtitel>\scans`. Danach wird nur noch der kurze Auftragstext an Claude geteilt («Senden an» das Projekt «E-Books»). «Mehr …» → «Teilen-Menü» teilt die Zips weiterhin direkt; dafür packt Eolas verkleinerte Kopien neu (höchstens 3600 px, JPEG-Qualität 85, unter 28 MB pro Teil, Gruppen zu 20), weil Claude höchstens 30 MB pro Datei und 20 Dateien pro Nachricht annimmt
 - Fotos werden erst nach ausdrücklicher Bestätigung gelöscht
 - **Update-Funktion:** Eolas fragt beim Start (höchstens alle 12 Stunden) und auf Knopfdruck («Nach Update suchen») das neueste GitHub-Release ab, lädt die APK und startet die Installation.
 

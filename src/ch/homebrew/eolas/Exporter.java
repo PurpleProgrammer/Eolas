@@ -15,10 +15,13 @@ class Exporter {
     static String zipNameFmt = "%1$s - Part %2$d of %3$d.zip";
     static final int MAX_PAGES = 80;
     static final long MAX_BYTES = 28L * 1000 * 1000; // Claude upload limit is 30 MB per file
+    static final long MAX_BYTES_PC = 500L * 1000 * 1000; // over Wi-Fi to the PC there is no upload limit
     static final int MAX_SIDE = 3600;   // long side in pixels, ~300 dpi for a double page, enough for OCR
     static final int QUALITY = 85;      // JPEG quality of the packed copies (the original photos stay untouched)
 
-    static List<File> run(Book b, Progress pr) throws Exception {
+    /** small = shrunken copies in parts below 28 MB (for uploading to Claude); otherwise the original photos (for the PC). */
+    static List<File> run(Book b, Progress pr, boolean small) throws Exception {
+        long maxBytes = small ? MAX_BYTES : MAX_BYTES_PC;
         File out = b.exportDir();
         File[] old = out.listFiles();
         if (old != null) for (File f : old) f.delete();
@@ -31,12 +34,12 @@ class Exporter {
         int total = prep * 2, done = 0;
         File coverSmall = null;
         if (b.cover.length() > 0) {
-            coverSmall = shrink(new File(b.dir, b.cover), new File(tmp, "cover.jpg"));
+            coverSmall = !small ? new File(b.dir, b.cover) : shrink(new File(b.dir, b.cover), new File(tmp, "cover.jpg"));
             if (pr != null) pr.step(++done, total);
         }
-        List<File> small = new ArrayList<File>();
+        List<File> smallFiles = new ArrayList<File>();
         for (int i = 0; i < b.pages.size(); i++) {
-            small.add(shrink(new File(b.dir, b.pages.get(i).file), new File(tmp, String.format(Locale.US, "%04d.jpg", i + 1))));
+            smallFiles.add(!small ? new File(b.dir, b.pages.get(i).file) : shrink(new File(b.dir, b.pages.get(i).file), new File(tmp, String.format(Locale.US, "%04d.jpg", i + 1))));
             if (pr != null) pr.step(++done, total);
         }
 
@@ -45,8 +48,8 @@ class Exporter {
         List<Integer> cur = new ArrayList<Integer>();
         long bytes = coverSmall != null ? coverSmall.length() : 0;
         for (int i = 0; i < b.pages.size(); i++) {
-            long s = small.get(i).length();
-            if (!cur.isEmpty() && (cur.size() >= MAX_PAGES || bytes + s > MAX_BYTES)) {
+            long s = smallFiles.get(i).length();
+            if (!cur.isEmpty() && (cur.size() >= MAX_PAGES || bytes + s > maxBytes)) {
                 parts.add(cur); cur = new ArrayList<Integer>(); bytes = 0;
             }
             cur.add(i); bytes += s;
@@ -66,16 +69,30 @@ class Exporter {
                     if (pr != null) pr.step(++done, total);
                 }
                 for (int i : parts.get(k)) {
-                    putFile(z, String.format(Locale.US, "%04d.jpg", i + 1), small.get(i));
+                    putFile(z, String.format(Locale.US, "%04d.jpg", i + 1), smallFiles.get(i));
                     if (pr != null) pr.step(++done, total);
                 }
             } finally { z.close(); }
             files.add(zf);
         }
         Util.deleteTree(tmp);
+        writeMode(out, small);
         b.exported = System.currentTimeMillis();
         b.save();
         return files;
+    }
+
+    static void writeMode(File out, boolean small) {
+        try { FileOutputStream f = new FileOutputStream(new File(out, ".mode")); f.write((small ? "small" : "full").getBytes("US-ASCII")); f.close(); } catch (IOException e) { }
+    }
+
+    /** true if the current zip parts were packed as shrunken copies (or the mode is unknown). */
+    static boolean isSmall(Book b) {
+        try {
+            FileInputStream f = new FileInputStream(new File(b.exportDir(), ".mode"));
+            byte[] x = new byte[8]; int n = f.read(x); f.close();
+            return !(n > 0 && new String(x, 0, n, "US-ASCII").equals("full"));
+        } catch (IOException e) { return true; }
     }
 
     static String manifest(Book b, List<List<Integer>> parts, int k) throws JSONException {
