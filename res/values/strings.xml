@@ -164,5 +164,15 @@ Create zip packages and send them to the PC?</string>
         <item>Delete photos (EPUB is fine)</item>
         <item>Delete whole book</item>
         <item>Change PC connection (IP, code)</item>
+        <item>Design (look of the app)</item>
+    </string-array>
+    <string name="design_title">Design</string>
+    <string-array name="design_items">
+        <item>Celtic Editorial · like the system</item>
+        <item>Celtic Editorial · Light</item>
+        <item>Celtic Editorial · Dark</item>
+        <item>Digital Scriptorium · like the system</item>
+        <item>Digital Scriptorium · Light</item>
+        <item>Digital Scriptorium · Dark</item>
     </string-array>
 </resources>

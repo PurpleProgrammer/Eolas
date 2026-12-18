@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von design/gen-theme-res.py aus design/themes.json. Nicht von Hand ändern. -->
+<resources>
+    <style name="Eolas.CelticLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/cl_primary</item>
+        <item name="android:colorPrimaryDark">@color/cl_background</item>
+        <item name="android:colorAccent">@color/cl_action</item>
+        <item name="android:colorControlNormal">@color/cl_controlBorder</item>
+        <item name="android:colorControlActivated">@color/cl_focus</item>
+        <item name="android:colorControlHighlight">@color/cl_ripple</item>
+        <item name="android:textColorPrimary">@color/cl_text</item>
+        <item name="android:textColorSecondary">@color/cl_textSecondary</item>
+        <item name="android:textColorTertiary">@color/cl_textMuted</item>
+        <item name="android:textColorHint">@color/cl_textMuted</item>
+        <item name="android:textColorHighlight">@color/cl_selection</item>
+        <item name="android:textColorLink">@color/cl_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/cl_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.CelticLight.Progress</item>
+        <item name="android:windowBackground">@color/cl_background</item>
+        <item name="android:colorBackground">@color/cl_background</item>
+        <item name="android:statusBarColor">@color/cl_background</item>
+        <item name="android:navigationBarColor">@color/cl_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:alertDialogTheme">@style/Eolas.CelticLight.Dialog</item>
+    </style>
+    <style name="Eolas.CelticLight.Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorPrimary">@color/cl_primary</item>
+        <item name="android:colorPrimaryDark">@color/cl_background</item>
+        <item name="android:colorAccent">@color/cl_action</item>
+        <item name="android:colorControlNormal">@color/cl_controlBorder</item>
+        <item name="android:colorControlActivated">@color/cl_focus</item>
+        <item name="android:colorControlHighlight">@color/cl_ripple</item>
+        <item name="android:textColorPrimary">@color/cl_text</item>
+        <item name="android:textColorSecondary">@color/cl_textSecondary</item>
+        <item name="android:textColorTertiary">@color/cl_textMuted</item>
+        <item name="android:textColorHint">@color/cl_textMuted</item>
+        <item name="android:textColorHighlight">@color/cl_selection</item>
+        <item name="android:textColorLink">@color/cl_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/cl_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.CelticLight.Progress</item>
+        <item name="android:colorBackground">@color/cl_overlay</item>
+    </style>
+    <style name="Eolas.CelticLight.Progress" parent="android:Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressTint">@color/cl_progressFill</item>
+        <item name="android:progressBackgroundTint">@color/cl_progressTrack</item>
+    </style>
+    <style name="Eolas.CelticDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/cd_primary</item>
+        <item name="android:colorPrimaryDark">@color/cd_background</item>
+        <item name="android:colorAccent">@color/cd_action</item>
+        <item name="android:colorControlNormal">@color/cd_controlBorder</item>
+        <item name="android:colorControlActivated">@color/cd_focus</item>
+        <item name="android:colorControlHighlight">@color/cd_ripple</item>
+        <item name="android:textColorPrimary">@color/cd_text</item>
+        <item name="android:textColorSecondary">@color/cd_textSecondary</item>
+        <item name="android:textColorTertiary">@color/cd_textMuted</item>
+        <item name="android:textColorHint">@color/cd_textMuted</item>
+        <item name="android:textColorHighlight">@color/cd_selection</item>
+        <item name="android:textColorLink">@color/cd_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/cd_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.CelticDark.Progress</item>
+        <item name="android:windowBackground">@color/cd_background</item>
+        <item name="android:colorBackground">@color/cd_background</item>
+        <item name="android:statusBarColor">@color/cd_background</item>
+        <item name="android:navigationBarColor">@color/cd_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/Eolas.CelticDark.Dialog</item>
+    </style>
+    <style name="Eolas.CelticDark.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorPrimary">@color/cd_primary</item>
+        <item name="android:colorPrimaryDark">@color/cd_background</item>
+        <item name="android:colorAccent">@color/cd_action</item>
+        <item name="android:colorControlNormal">@color/cd_controlBorder</item>
+        <item name="android:colorControlActivated">@color/cd_focus</item>
+        <item name="android:colorControlHighlight">@color/cd_ripple</item>
+        <item name="android:textColorPrimary">@color/cd_text</item>
+        <item name="android:textColorSecondary">@color/cd_textSecondary</item>
+        <item name="android:textColorTertiary">@color/cd_textMuted</item>
+        <item name="android:textColorHint">@color/cd_textMuted</item>
+        <item name="android:textColorHighlight">@color/cd_selection</item>
+        <item name="android:textColorLink">@color/cd_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/cd_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.CelticDark.Progress</item>
+        <item name="android:colorBackground">@color/cd_overlay</item>
+    </style>
+    <style name="Eolas.CelticDark.Progress" parent="android:Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressTint">@color/cd_progressFill</item>
+        <item name="android:progressBackgroundTint">@color/cd_progressTrack</item>
+    </style>
+    <style name="Eolas.ScriptoriumDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/sd_primary</item>
+        <item name="android:colorPrimaryDark">@color/sd_background</item>
+        <item name="android:colorAccent">@color/sd_action</item>
+        <item name="android:colorControlNormal">@color/sd_controlBorder</item>
+        <item name="android:colorControlActivated">@color/sd_focus</item>
+        <item name="android:colorControlHighlight">@color/sd_ripple</item>
+        <item name="android:textColorPrimary">@color/sd_text</item>
+        <item name="android:textColorSecondary">@color/sd_textSecondary</item>
+        <item name="android:textColorTertiary">@color/sd_textMuted</item>
+        <item name="android:textColorHint">@color/sd_textMuted</item>
+        <item name="android:textColorHighlight">@color/sd_selection</item>
+        <item name="android:textColorLink">@color/sd_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/sd_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.ScriptoriumDark.Progress</item>
+        <item name="android:windowBackground">@color/sd_background</item>
+        <item name="android:colorBackground">@color/sd_background</item>
+        <item name="android:statusBarColor">@color/sd_background</item>
+        <item name="android:navigationBarColor">@color/sd_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/Eolas.ScriptoriumDark.Dialog</item>
+    </style>
+    <style name="Eolas.ScriptoriumDark.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorPrimary">@color/sd_primary</item>
+        <item name="android:colorPrimaryDark">@color/sd_background</item>
+        <item name="android:colorAccent">@color/sd_action</item>
+        <item name="android:colorControlNormal">@color/sd_controlBorder</item>
+        <item name="android:colorControlActivated">@color/sd_focus</item>
+        <item name="android:colorControlHighlight">@color/sd_ripple</item>
+        <item name="android:textColorPrimary">@color/sd_text</item>
+        <item name="android:textColorSecondary">@color/sd_textSecondary</item>
+        <item name="android:textColorTertiary">@color/sd_textMuted</item>
+        <item name="android:textColorHint">@color/sd_textMuted</item>
+        <item name="android:textColorHighlight">@color/sd_selection</item>
+        <item name="android:textColorLink">@color/sd_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/sd_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.ScriptoriumDark.Progress</item>
+        <item name="android:colorBackground">@color/sd_overlay</item>
+    </style>
+    <style name="Eolas.ScriptoriumDark.Progress" parent="android:Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressTint">@color/sd_progressFill</item>
+        <item name="android:progressBackgroundTint">@color/sd_progressTrack</item>
+    </style>
+    <style name="Eolas.ScriptoriumLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/sl_primary</item>
+        <item name="android:colorPrimaryDark">@color/sl_background</item>
+        <item name="android:colorAccent">@color/sl_action</item>
+        <item name="android:colorControlNormal">@color/sl_controlBorder</item>
+        <item name="android:colorControlActivated">@color/sl_focus</item>
+        <item name="android:colorControlHighlight">@color/sl_ripple</item>
+        <item name="android:textColorPrimary">@color/sl_text</item>
+        <item name="android:textColorSecondary">@color/sl_textSecondary</item>
+        <item name="android:textColorTertiary">@color/sl_textMuted</item>
+        <item name="android:textColorHint">@color/sl_textMuted</item>
+        <item name="android:textColorHighlight">@color/sl_selection</item>
+        <item name="android:textColorLink">@color/sl_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/sl_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.ScriptoriumLight.Progress</item>
+        <item name="android:windowBackground">@color/sl_background</item>
+        <item name="android:colorBackground">@color/sl_background</item>
+        <item name="android:statusBarColor">@color/sl_background</item>
+        <item name="android:navigationBarColor">@color/sl_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:alertDialogTheme">@style/Eolas.ScriptoriumLight.Dialog</item>
+    </style>
+    <style name="Eolas.ScriptoriumLight.Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorPrimary">@color/sl_primary</item>
+        <item name="android:colorPrimaryDark">@color/sl_background</item>
+        <item name="android:colorAccent">@color/sl_action</item>
+        <item name="android:colorControlNormal">@color/sl_controlBorder</item>
+        <item name="android:colorControlActivated">@color/sl_focus</item>
+        <item name="android:colorControlHighlight">@color/sl_ripple</item>
+        <item name="android:textColorPrimary">@color/sl_text</item>
+        <item name="android:textColorSecondary">@color/sl_textSecondary</item>
+        <item name="android:textColorTertiary">@color/sl_textMuted</item>
+        <item name="android:textColorHint">@color/sl_textMuted</item>
+        <item name="android:textColorHighlight">@color/sl_selection</item>
+        <item name="android:textColorLink">@color/sl_accentText</item>
+        <item name="android:textColorAlertDialogListItem">@color/sl_text</item>
+        <item name="android:progressBarStyleHorizontal">@style/Eolas.ScriptoriumLight.Progress</item>
+        <item name="android:colorBackground">@color/sl_overlay</item>
+    </style>
+    <style name="Eolas.ScriptoriumLight.Progress" parent="android:Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressTint">@color/sl_progressFill</item>
+        <item name="android:progressBackgroundTint">@color/sl_progressTrack</item>
+    </style>
+</resources>
