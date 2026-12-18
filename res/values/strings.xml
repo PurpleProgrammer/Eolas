@@ -14,7 +14,7 @@
     <string name="zip_parts"> · Zip parts: %1$d</string>
     <string name="btn_scan">Scan</string>
     <string name="btn_finish_zip">Finish / zip</string>
-    <string name="btn_send">Send to Claude</string>
+    <string name="btn_send">Send to PC</string>
     <string name="btn_more">More …</string>
     <string name="no_pages_yet">No pages yet</string>
     <string name="confirm_delete_photos">Delete all page photos of “%1$s”? The zip files stay. Only do this once the EPUB has been checked.</string>
@@ -110,7 +110,7 @@ capture</string>
     <string name="finish_title">Book fully scanned?</string>
     <string name="finish_msg">%1$d photos = %2$d book pages%3$s.
 %4$s
-Create zip packages and send them to Claude?</string>
+Create zip packages and send them to the PC?</string>
     <string name="not_yet">Not yet</string>
     <string name="yes_btn">Yes</string>
     <string name="no_pages_captured">No pages captured yet</string>
@@ -139,21 +139,30 @@ Create zip packages and send them to Claude?</string>
         <item>Footnotes / table</item>
         <item>Title page</item>
     </string-array>
-    <string name="saving_downloads">Saving to Downloads/Eolas …</string>
-    <string name="save_downloads_failed">Could not save to Downloads: %1$s – opening the share menu</string>
-    <string name="saved_title">Saved to Downloads/Eolas</string>
-    <string name="saved_msg">%1$d zip file(s) saved:%2$s\n\nThe request text is in the clipboard.\n\nNext steps:\n1. Open the Claude app and the project “E-Books”.\n2. In the project chat, attach the zip file(s) from Downloads/Eolas.\n3. Paste the request text and send.\n\nThe book then gets its own thread in the project.</string>
-    <string name="open_claude">Open Claude</string>
-    <string name="share_directly">Share directly</string>
     <string name="close_btn">Close</string>
-    <string name="claude_not_installed">Claude app not found</string>
-    <string name="attach_hint">Project “E-Books” → attach the zip from Downloads/Eolas → paste the request text</string>
     <string name="batch_title">Claude takes at most 20 files per message. Send the parts in batches, one message each:</string>
     <string name="batch_item">Parts %1$d–%2$d of %3$d</string>
+    <string name="pc_sending">Sending to PC</string>
+    <string name="pc_searching">Looking for the PC …</string>
+    <string name="pc_not_found">PC not found. Is the Eolas receiver running on the PC and are both on the same Wi-Fi?</string>
+    <string name="pc_failed_title">Sending to PC failed</string>
+    <string name="pc_failed_msg">%1$s</string>
+    <string name="pc_retry">Try again</string>
+    <string name="pc_enter_ip">Enter IP</string>
+    <string name="pc_code_title">Pairing code</string>
+    <string name="pc_code_msg">Enter the 6-digit code shown in the window of the Eolas receiver on the PC.</string>
+    <string name="pc_ip_title">IP address of the PC</string>
+    <string name="pc_ip_msg">Only needed if the PC is not found automatically. The receiver window or "ipconfig" shows it.</string>
+    <string name="pc_uploading">Part %1$d of %2$d</string>
+    <string name="pc_sent_title">Sent to PC</string>
+    <string name="pc_sent_msg">The scans are in:\n%1$s\n\nThe request text is in the clipboard.\nNext: "Send request to Claude", choose Claude, then "Send to" the project "E-Books". The book gets its own thread there.</string>
+    <string name="pc_send_request">Send request to Claude</string>
+    <string name="pc_prompt">Please create an EPUB from the book scan on my PC.\nFolder: %1$s\nBook: %2$s%3$s (%4$d photos with %5$d book pages, %6$d zip part(s) in the subfolder "scans").\nThe full instructions are in Request.txt in that folder. Put the EPUB and the check report into the same folder and tell me explicitly if anything is missing.</string>
     <string-array name="more_items">
         <item>Edit book details</item>
         <item>Share menu (other app)</item>
         <item>Delete photos (EPUB is fine)</item>
         <item>Delete whole book</item>
+        <item>Change PC connection (IP, code)</item>
     </string-array>
 </resources>

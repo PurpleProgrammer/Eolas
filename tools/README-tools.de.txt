@@ -40,3 +40,11 @@ WAS DAS SKRIPT KANN / NICHT KANN
   Fussnoten, Tabellen und Spalten. Seiten mit wenig Text meldet der Pruefbericht.
 - Den Pruefbericht vor dem Lesen kurz durchsehen: er listet unsichere Zeilen und
   Woerter, die nicht im Woerterbuch stehen (meist echte Erkennungsfehler).
+
+EOLAS-EMPFÄNGER (Scans per WLAN vom Handy auf diesen PC schicken)
+1. "eolas-receiver.py" und "Eolas-receiver.bat" in einen Unterordner des Bücherordners kopieren,
+   z. B. D:\Claude\E-Books\_eolas. Die Bücher landen dann in D:\Claude\E-Books\<Buchtitel>\scans.
+2. "Eolas-receiver.bat" doppelklicken. Beim ersten Start fragt Windows nach der Firewall:
+   "Private Netzwerke" erlauben. Das Fenster zeigt einen 6-stelligen Kopplungscode.
+3. In Eolas "An PC senden" drücken und den Code einmal eingeben.
+Autostart: Win+R, shell:startup eingeben, dort eine Verknüpfung zur bat-Datei ablegen.
