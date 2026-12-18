@@ -1,4 +1,4 @@
-Vibration repariert und testbar:
+Korrekturen:
 
-- Vibration laeuft jetzt als Alarm-Vibration (wird von der Systemeinstellung Beruehrungsfeedback nicht mehr verschluckt), staerker und mit zusaetzlichem System-Haptikmuster am Ausloeser
-- Neu: Mehr ... > Vibration testen
+- Update: nach dem Herunterladen startet die Installation sofort; fehlt die Erlaubnis "Installation erlauben", geht es nach der Rueckkehr aus den Einstellungen von selbst weiter (vorher musste man zweimal tippen)
+- Vibration: nur noch ein kurzer Impuls nach dem Speichern eines Fotos, keiner mehr beim Ausloesen
