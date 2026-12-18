@@ -1,4 +1,3 @@
 Changes:
 
-- Before "Send to PC", Eolas reminds you to start "Eolas-receiver.bat" on the PC; sending begins with "Started, send"
-- The receiver closes itself once a book has arrived completely
+- Fix: after "Book finished" the camera kept running in the background and "Auto" or the voice command took more pictures. Now nothing is taken while the question is open, and "Yes" switches off camera, "Auto" and voice before packing
