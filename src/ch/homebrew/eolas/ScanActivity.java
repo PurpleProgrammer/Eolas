@@ -45,7 +45,8 @@ public class ScanActivity extends Activity {
     boolean auto, coverNext, isbnMode, isbnBusy;
     int typeIdx = 0;
     int[] lastHash, prevHash, shotHash, curHash;
-    int stillMs = 0;
+    int stillMs = 0, prevMoved = 0;
+    boolean moved = true;
     float blurThr;
     File pendingFile;
     boolean pendingCover;
@@ -69,7 +70,7 @@ public class ScanActivity extends Activity {
             int w = getWidth(), h = getHeight();
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(Util.dp(getContext(), 3));
-            p.setColor(warn.isEmpty() ? 0xFF66BB6A : 0xFFFFB300);
+            p.setColor(0x9966BB6A);
             float m = w * 0.04f;
             c.drawRoundRect(new RectF(m, m, w - m, h - m), 24, 24, p);
             boolean spread = book != null && currentSpread();
@@ -89,22 +90,26 @@ public class ScanActivity extends Activity {
             c.drawText(count, Util.dp(getContext(), 10), y - 4, p);
             y = Util.dp(getContext(), 60);
             if (banner.length() > 0) {
-                p.setColor(0xCC1565C0);
+                p.setColor(0x881565C0);
                 c.drawRect(0, y - Util.dp(getContext(), 22), w, y + Util.dp(getContext(), 8), p);
                 p.setColor(Color.WHITE);
                 c.drawText(banner, Util.dp(getContext(), 10), y, p);
                 y += Util.dp(getContext(), 34);
             }
-            for (String s : warn) {
-                p.setColor(0xDDB71C1C);
-                c.drawRect(0, y - Util.dp(getContext(), 22), w, y + Util.dp(getContext(), 8), p);
+            if (!warn.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (String s : warn) { if (sb.length() > 0) sb.append("  ·  "); sb.append(s); }
+                p.setTextSize(Util.dp(getContext(), 12));
+                p.setColor(0x99B71C1C);
+                c.drawRect(0, h - Util.dp(getContext(), 24), w, h, p);
                 p.setColor(Color.WHITE);
-                c.drawText(s, Util.dp(getContext(), 10), y, p);
-                y += Util.dp(getContext(), 34);
+                c.drawText(sb.toString(), Util.dp(getContext(), 8), h - Util.dp(getContext(), 7), p);
             }
-            p.setTextSize(Util.dp(getContext(), 11));
-            p.setColor(0xAAFFFFFF);
-            c.drawText(stats, Util.dp(getContext(), 10), h - Util.dp(getContext(), 82), p);
+            if (stats.length() > 0) {
+                p.setTextSize(Util.dp(getContext(), 11));
+                p.setColor(0xAAFFFFFF);
+                c.drawText(stats, Util.dp(getContext(), 10), h - Util.dp(getContext(), 32), p);
+            }
         }
     }
 
@@ -138,7 +143,7 @@ public class ScanActivity extends Activity {
         thumbs = new LinearLayout(this);
         thumbs.setOrientation(LinearLayout.HORIZONTAL);
         hs.addView(thumbs);
-        left.addView(hs, new FrameLayout.LayoutParams(-1, Util.dp(this, 72), Gravity.BOTTOM));
+        hs.setVisibility(View.GONE);
 
         ScrollView panelScroll = new ScrollView(this);
         LinearLayout panel = new LinearLayout(this);
@@ -169,6 +174,9 @@ public class ScanActivity extends Activity {
         btnAuto = Util.button(this, "", 0xFF455A64);
         panel.addView(btnAuto, Util.lp(this, -1, -2, 2));
         btnAuto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { auto = !auto; stillMs = 0; updateUi(); } });
+        Button pagesBtn = Util.button(this, "Seiten ansehen", 0xFF455A64);
+        panel.addView(pagesBtn, Util.lp(this, -1, -2, 2));
+        pagesBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showPages(); } });
         Button del = Util.button(this, "Letzte löschen", 0xFFB71C1C);
         panel.addView(del, Util.lp(this, -1, -2, 2));
         del.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { deleteLast(); } });
@@ -243,10 +251,24 @@ public class ScanActivity extends Activity {
         ov.invalidate();
     }
 
-    void refreshThumbs() {
+    void refreshThumbs() { }
+
+    /** Alle bisherigen Seiten in einem eigenen Fenster, damit sie die Aufnahme nicht stören. */
+    void showPages() {
+        final LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        final HorizontalScrollView hs2 = new HorizontalScrollView(this);
+        hs2.addView(row);
+        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle(book.pages.size() + " Seiten – tippen zum Ändern oder Löschen")
+            .setView(hs2).setPositiveButton("Schliessen", null).create();
+        fillThumbs(row, dlg);
+        dlg.show();
+        hs2.post(new Runnable() { public void run() { hs2.fullScroll(View.FOCUS_RIGHT); } });
+    }
+
+    void fillThumbs(LinearLayout thumbs, final AlertDialog dlg) {
         thumbs.removeAllViews();
-        int from = Math.max(0, book.pages.size() - 14);
-        for (int i = from; i < book.pages.size(); i++) {
+        for (int i = 0; i < book.pages.size(); i++) {
             final int idx = i;
             final Book.Page pg = book.pages.get(i);
             ImageView iv = new ImageView(this);
@@ -255,7 +277,7 @@ public class ScanActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Util.dp(this, 90), Util.dp(this, 68));
             lp.setMargins(2, 2, 2, 2);
             thumbs.addView(iv, lp);
-            iv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pageDialog(idx); } });
+            iv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { dlg.dismiss(); pageDialog(idx); } });
             Bitmap cached = thumbCache.get(pg.file);
             if (cached != null) iv.setImageBitmap(cached);
             else {
@@ -268,8 +290,6 @@ public class ScanActivity extends Activity {
                 } }).start();
             }
         }
-        final HorizontalScrollView hs = (HorizontalScrollView) thumbs.getParent();
-        hs.post(new Runnable() { public void run() { hs.fullScroll(View.FOCUS_RIGHT); } });
     }
 
     void pageDialog(final int idx) {
@@ -307,7 +327,8 @@ public class ScanActivity extends Activity {
             torch ? "Taschenlampe aus" : "Taschenlampe an",
             "Auflösung: " + (prefs.getInt("maxMp", 13) > 20 ? "Maximum (grosse Dateien)" : "12 MP (empfohlen)"),
             "Schärfe-Schwelle: " + (int) blurThr + " (Messwert unten im Bild)",
-            "Kamera wechseln (jetzt: " + camInfo + ")"};
+            "Kamera wechseln (jetzt: " + camInfo + ")",
+            prefs.getBoolean("warnOn", false) ? "Hinweise im Bild: AN (ausschalten)" : "Hinweise im Bild: aus (einschalten)"};
         new AlertDialog.Builder(this).setItems(items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) { coverNext = true; updateUi(); }
@@ -318,6 +339,7 @@ public class ScanActivity extends Activity {
                     prefs.edit().putInt("maxMp", prefs.getInt("maxMp", 13) > 20 ? 13 : 60).apply();
                     closeCamera(); openCamera();
                 } else if (w == 5) thresholdDialog();
+                else if (w == 7) { prefs.edit().putBoolean("warnOn", !prefs.getBoolean("warnOn", false)).apply(); ov.warn = new ArrayList<String>(); ov.stats = ""; ov.invalidate(); }
                 else {
                     int k = backIds.indexOf(camIdNow());
                     if (backIds.size() > 1) {
@@ -578,6 +600,7 @@ public class ScanActivity extends Activity {
                 }
                 book.save();
                 lastHash = shotHash;
+                moved = false;
                 stillMs = 0;
                 busy = false;
                 vibrate();
@@ -624,17 +647,20 @@ public class ScanActivity extends Activity {
         curHash = r.hash;
         if (prevHash != null && Quality.diff(r.hash, prevHash) < 2.5f) stillMs += 250; else stillMs = 0;
         prevHash = r.hash;
-        boolean dup = !coverNext && lastHash != null && Quality.diff(r.hash, lastHash) < 5f;
+        if (stillMs == 0 && prevMoved >= 0) moved = true;       // Bewegung seit der letzten Aufnahme (Umblättern)
+        boolean warnOn = prefs.getBoolean("warnOn", false);
         List<String> w = new ArrayList<String>();
-        if (r.dark) w.add("Zu dunkel – mehr Licht oder Taschenlampe (Mehr …)");
-        if (r.finger) w.add("Finger im Bild? Seite ohne Finger halten");
-        if (r.cut) w.add("Seitenrand wird abgeschnitten – Handy höher/weiter weg");
-        if (stillMs >= 500 && r.sharp < blurThr) w.add("Unscharf – ruhig halten, Fokus abwarten");
-        if (dup) w.add("Sieht aus wie die letzte Aufnahme – umgeblättert?");
+        if (warnOn) {
+            if (r.dark) w.add("Zu dunkel");
+            if (r.finger) w.add("Finger im Bild?");
+            if (r.cut) w.add("Rand abgeschnitten?");
+            if (stillMs >= 500 && r.sharp < blurThr) w.add("Unscharf?");
+            ov.stats = String.format(Locale.US, "Schärfe %d (Schwelle %d) · Licht %d", (int) r.sharp, (int) blurThr, (int) r.bright);
+        } else ov.stats = "";
         ov.warn = w;
-        ov.stats = String.format(Locale.US, "Schärfe %d (Schwelle %d) · Licht %d · ruhig %d ms", (int) r.sharp, (int) blurThr, (int) r.bright, stillMs);
         ov.invalidate();
-        if (auto && w.isEmpty() && stillMs >= 900 && !busy) capture();
+        // Auto-Auslöser: Bild ruhig, hell genug und seit der letzten Aufnahme umgeblättert/bewegt
+        if (auto && !r.dark && stillMs >= 900 && (moved || book.pages.isEmpty()) && !busy) capture();
     }
 
     void onIsbn(final String code) {
