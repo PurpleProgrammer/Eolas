@@ -15,7 +15,9 @@ import java.util.*;
 class Flow {
     static final String CLAUDE_PKG = "com.anthropic.claude";
 
-    static void export(final Activity a, final Book b, final Runnable after) {
+    static void export(final Activity a, final Book b, final Runnable after) { export(a, b, false, after); }
+
+    static void export(final Activity a, final Book b, final boolean small, final Runnable after) {
         final ProgressDialog pd = new ProgressDialog(a);
         pd.setTitle(a.getString(R.string.packing_title));
         Exporter.zipNameFmt = a.getString(R.string.zip_name);
@@ -30,7 +32,7 @@ class Flow {
                     public void step(final int d, final int t) {
                         a.runOnUiThread(new Runnable() { public void run() { pd.setMax(t); pd.setProgress(d); } });
                     }
-                });
+                }, small);
             } catch (Exception e) { err = e.toString(); }
             final String er = err;
             a.runOnUiThread(new Runnable() { public void run() {
@@ -52,7 +54,16 @@ class Flow {
     /** after runs once the user is done (dialog closed or share menu opened). */
     static void send(final Activity a, final Book b, boolean directToClaude, final Runnable after) {
         if (b.zips().isEmpty()) { Toast.makeText(a, R.string.press_finish_first, Toast.LENGTH_LONG).show(); return; }
-        if (!directToClaude) { share(a, b, false); if (after != null) after.run(); return; }
+        if (!directToClaude) {
+            // Upload to Claude: needs the shrunken parts below 30 MB
+            if (Exporter.isSmall(b)) { share(a, b, false); if (after != null) after.run(); }
+            else export(a, b, true, new Runnable() { public void run() { share(a, b, false); if (after != null) after.run(); } });
+            return;
+        }
+        if (Exporter.isSmall(b)) {   // to the PC: repack with the original photos first
+            export(a, b, false, new Runnable() { public void run() { send(a, b, true, after); } });
+            return;
+        }
         PcLink.send(a, b, new PcLink.Done() { public void ok(String path) {
             final String text = a.getString(R.string.pc_prompt, path, b.title,
                 b.author.length() > 0 ? a.getString(R.string.by_author, b.author) : "", b.pages.size(), b.pageCount(), b.zips().size());
