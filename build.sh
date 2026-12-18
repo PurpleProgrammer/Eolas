@@ -18,7 +18,7 @@ B=build; rm -rf $B && mkdir -p $B/gen $B/classes dist
 sed -e "s/@CODE@/$CODE/" -e "s/@VER@/$VER/" AndroidManifest.xml > $B/AndroidManifest.xml
 aapt package -f -m -M $B/AndroidManifest.xml -S res -I $SDK -J $B/gen -F $B/unaligned.apk
 javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath $SDK -classpath $ZX -d $B/classes \
-  $B/gen/ch/homebrew/eolas/R.java src/ch/homebrew/eolas/*.java 2>&1 | grep -v "^Picked up\|warning\|^Note" || true
+  $B/gen/ch/homebrew/eolas/R.java src/ch/homebrew/eolas/*.java 2> $B/javac.log || { grep -v "^Picked up" $B/javac.log; echo "FEHLER: Kompilieren fehlgeschlagen" >&2; exit 1; }
 dalvik-exchange --dex --output=$B/classes.dex $B/classes $ZX
 (cd $B && aapt add -f unaligned.apk classes.dex >/dev/null)
 zipalign -f 4 $B/unaligned.apk $B/aligned.apk
