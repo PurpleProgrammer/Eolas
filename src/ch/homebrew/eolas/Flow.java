@@ -104,7 +104,11 @@ class Flow {
         l.setPackage(CLAUDE_PKG);
         l.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try { a.startActivity(l); }
-        catch (ActivityNotFoundException e) { Toast.makeText(a, R.string.claude_not_installed, Toast.LENGTH_LONG).show(); return; }
+        catch (Exception e) {
+            Intent l2 = a.getPackageManager().getLaunchIntentForPackage(CLAUDE_PKG);   // visible through <queries>
+            try { a.startActivity(l2); }
+            catch (Exception e2) { Toast.makeText(a, R.string.claude_not_installed, Toast.LENGTH_LONG).show(); return; }
+        }
         Toast.makeText(a, R.string.attach_hint, Toast.LENGTH_LONG).show();
     }
 
