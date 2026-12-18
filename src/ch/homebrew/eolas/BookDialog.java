@@ -10,8 +10,8 @@ import java.io.File;
 /** Dialog für Titel, Autor, Sprache, ISBN (mit Online-Suche). */
 class BookDialog {
     static EditText field(Activity a, LinearLayout box, String label, String value) {
-        TextView t = new TextView(a);
-        t.setText(label);
+        TextView t = Design.text(a, label, "textSecondary", 12);
+        t.setPadding(0, Util.dp(a, 12), 0, 0);
         box.addView(t);
         EditText e = new EditText(a);
         e.setText(value);
@@ -30,8 +30,8 @@ class BookDialog {
         final EditText lang = field(a, box, a.getString(R.string.lbl_lang), b.language);
         final EditText isbn = field(a, box, a.getString(R.string.lbl_isbn), b.isbn);
         isbn.setInputType(InputType.TYPE_CLASS_NUMBER);
-        Button search = Util.button(a, a.getString(R.string.btn_isbn_lookup), 0xFF455A64);
-        box.addView(search, Util.lp(a, -1, -2, 6));
+        Button search = Util.button(a, a.getString(R.string.btn_isbn_lookup), Design.Kind.SECONDARY);
+        box.addView(search, Util.lp(a, -1, -2, 4));
         search.setOnClickListener(new android.view.View.OnClickListener() {
             public void onClick(android.view.View v) {
                 final String n = isbn.getText().toString().trim();

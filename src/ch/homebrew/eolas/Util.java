@@ -2,8 +2,6 @@ package ch.homebrew.eolas;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -48,17 +46,14 @@ class Util {
         return String.format("%.0f MB", b / 1048576.0);
     }
 
-    static Button button(Context c, String text, int color) {
+    static Button button(Context c, String text, Design.Kind kind) {
         Button b = new Button(c);
         b.setText(text);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
         b.setTextSize(15);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(c, 14));
-        b.setBackground(g);
-        b.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8));
+        Design.style(b, kind);
+        int in = dp(c, Design.RING + Design.GAP);
+        b.setPadding(dp(c, 12) + in, dp(c, 6) + in, dp(c, 12) + in, dp(c, 6) + in);
         b.setMinHeight(dp(c, 44));
         b.setMinimumHeight(dp(c, 44));
         b.setGravity(Gravity.CENTER);

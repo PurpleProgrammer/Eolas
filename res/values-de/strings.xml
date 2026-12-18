@@ -164,5 +164,15 @@ Zip-Pakete erstellen und an den PC senden?</string>
         <item>Fotos löschen (EPUB ist gut)</item>
         <item>Ganzes Buch löschen</item>
         <item>PC-Verbindung ändern (IP, Code)</item>
+        <item>Design (Aussehen der App)</item>
+    </string-array>
+    <string name="design_title">Design</string>
+    <string-array name="design_items">
+        <item>Celtic Editorial · wie System</item>
+        <item>Celtic Editorial · Hell</item>
+        <item>Celtic Editorial · Dunkel</item>
+        <item>Digital Scriptorium · wie System</item>
+        <item>Digital Scriptorium · Hell</item>
+        <item>Digital Scriptorium · Dunkel</item>
     </string-array>
 </resources>

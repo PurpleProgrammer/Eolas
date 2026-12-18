@@ -4,8 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.StatFs;
 import android.view.Gravity;
@@ -18,33 +16,41 @@ public class MainActivity extends Activity {
     TextView storage;
 
     protected void onCreate(Bundle s) {
+        Design.apply(this);
         super.onCreate(s);
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(0xFF121212);
+        sv.setBackgroundColor(Design.c("background"));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int p = Util.dp(this, 16);
-        root.setPadding(p, p * 2, p, p);
+        // 12 dp Rand + 4 dp Fokus-Abstand der Buttons ergibt eine gemeinsame 16-dp-Kante.
+        int p = Util.dp(this, 12), e = Util.dp(this, 4);
+        root.setPadding(p, Util.dp(this, 24), p, Util.dp(this, 24));
         sv.addView(root);
-        TextView h = new TextView(this);
-        h.setText(R.string.app_name);
-        h.setTextSize(28);
-        h.setTextColor(Color.WHITE);
-        root.addView(h);
-        TextView ver = new TextView(this);
-        ver.setText(getString(R.string.version_line, Updater.currentName(this)));
-        ver.setTextColor(0xFF64B5F6);
-        ver.setPadding(0, Util.dp(this, 2), 0, Util.dp(this, 2));
+        // Kopf: Marken-Icon der Familie + Wortmarke. Antippen öffnet die Design-Auswahl.
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(e, 0, e, 0);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(Design.brandIcon());
+        head.addView(logo, new LinearLayout.LayoutParams(Util.dp(this, 40), Util.dp(this, 40)));
+        TextView h = Design.text(this, getString(R.string.app_name), "text", 26);
+        h.setTypeface(Design.heading());
+        h.setPadding(Util.dp(this, 12), 0, 0, 0);
+        head.addView(h);
+        head.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Design.chooser(MainActivity.this); } });
+        root.addView(head);
+        TextView ver = Design.text(this, getString(R.string.version_line, Updater.currentName(this)), "accentText", 13);
+        ver.setPadding(e, Util.dp(this, 12), e, Util.dp(this, 4));
         ver.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             Toast.makeText(MainActivity.this, R.string.checking_update, Toast.LENGTH_SHORT).show();
             Updater.check(MainActivity.this, false);
         } });
         root.addView(ver);
-        storage = new TextView(this);
-        storage.setTextColor(0xFFB0BEC5);
-        storage.setPadding(0, Util.dp(this, 4), 0, Util.dp(this, 12));
+        storage = Design.text(this, "", "textMuted", 12);
+        storage.setPadding(e, 0, e, Util.dp(this, 12));
         root.addView(storage);
-        Button nb = Util.button(this, getString(R.string.new_book_btn), 0xFF2E7D32);
+        Button nb = Util.button(this, getString(R.string.new_book_btn), Design.Kind.PRIMARY);
         root.addView(nb, Util.lp(this, -1, -2, 0));
         nb.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             final Book b = Book.create(MainActivity.this, getString(R.string.default_title));
@@ -76,10 +82,8 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         List<Book> books = Book.all(this);
         if (books.isEmpty()) {
-            TextView t = new TextView(this);
-            t.setText(R.string.no_books);
-            t.setTextColor(0xFF90A4AE);
-            t.setPadding(0, Util.dp(this, 24), 0, 0);
+            TextView t = Design.text(this, getString(R.string.no_books), "textMuted", 14);
+            t.setPadding(Util.dp(this, 4), Util.dp(this, 24), Util.dp(this, 4), 0);
             list.addView(t);
         }
         for (final Book b : books) list.addView(card(b));
@@ -88,33 +92,39 @@ public class MainActivity extends Activity {
     View card(final Book b) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(0xFF1E1E1E); g.setCornerRadius(Util.dp(this, 14));
-        c.setBackground(g);
-        int p = Util.dp(this, 14);
-        c.setPadding(p, p, p, p);
+        c.setBackground(Design.card(this));
+        // Buttons tragen 4 dp Fokus-Abstand: Karte 12 dp + Text 4 dp = gleiche Kante wie die Buttons.
+        int p = Util.dp(this, 12);
+        c.setPadding(p, Util.dp(this, 14), p, p);
         LinearLayout.LayoutParams lp = Util.lp(this, -1, -2, 0);
-        lp.topMargin = Util.dp(this, 12);
+        lp.setMargins(Util.dp(this, 4), Util.dp(this, 12), Util.dp(this, 4), 0);
         c.setLayoutParams(lp);
-        TextView t = new TextView(this);
-        t.setText(b.title + (b.author.length() > 0 ? "\n" + b.author : ""));
-        t.setTextColor(Color.WHITE); t.setTextSize(18);
+        TextView t = Design.text(this, b.title, "text", 17);
+        t.setTypeface(Design.heading());
+        t.setPadding(Util.dp(this, 4), 0, Util.dp(this, 4), 0);
         c.addView(t);
+        if (b.author.length() > 0) {
+            TextView au = Design.text(this, b.author, "textSecondary", 14);
+            au.setPadding(Util.dp(this, 4), Util.dp(this, 2), Util.dp(this, 4), 0);
+            c.addView(au);
+        }
         int zips = b.zips().size();
         TextView st = new TextView(this);
         st.setText(getString(R.string.card_status, b.pages.size(), b.pageCount(),
             getString(b.cover.length() > 0 ? R.string.yes_word : R.string.missing_word), Util.mb(b.bytes()),
             zips > 0 ? getString(R.string.zip_parts, zips) : ""));
-        st.setTextColor(0xFFB0BEC5);
+        st.setTextColor(Design.c("textMuted"));
+        st.setTextSize(12);
+        st.setPadding(Util.dp(this, 4), Util.dp(this, 6), Util.dp(this, 4), Util.dp(this, 8));
         c.addView(st);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         c.addView(row);
-        Button scan = Util.button(this, getString(R.string.btn_scan), 0xFF1565C0);
+        Button scan = Util.button(this, getString(R.string.btn_scan), Design.Kind.SECONDARY);
         row.addView(scan, new LinearLayout.LayoutParams(0, -2, 1));
         scan.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { scan(b); } });
-        Button fin = Util.button(this, getString(R.string.btn_finish_zip), 0xFF6A1B9A);
+        Button fin = Util.button(this, getString(R.string.btn_finish_zip), Design.Kind.SECONDARY);
         row.addView(fin, new LinearLayout.LayoutParams(0, -2, 1));
         fin.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             if (b.pages.isEmpty()) { Toast.makeText(MainActivity.this, R.string.no_pages_yet, Toast.LENGTH_SHORT).show(); return; }
@@ -124,11 +134,11 @@ public class MainActivity extends Activity {
         row2.setOrientation(LinearLayout.HORIZONTAL);
         c.addView(row2);
         if (zips > 0) {
-            Button send = Util.button(this, getString(R.string.btn_send), 0xFFD84315);
+            Button send = Util.button(this, getString(R.string.btn_send), Design.Kind.PRIMARY);
             row2.addView(send, new LinearLayout.LayoutParams(0, -2, 1));
             send.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Flow.send(MainActivity.this, b, true); } });
         }
-        Button more = Util.button(this, getString(R.string.btn_more), 0xFF455A64);
+        Button more = Util.button(this, getString(R.string.btn_more), Design.Kind.SECONDARY);
         row2.addView(more, new LinearLayout.LayoutParams(0, -2, 1));
         more.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { more(b); } });
         return c;
@@ -147,6 +157,7 @@ public class MainActivity extends Activity {
                 else if (w == 3) confirm(getString(R.string.confirm_delete_book, b.title), new Runnable() { public void run() {
                     Util.deleteTree(b.dir); refresh();
                 } });
+                else if (w == 5) Design.chooser(MainActivity.this);
                 else PcLink.askIp(MainActivity.this, new Runnable() { public void run() { PcLink.askCode(MainActivity.this, null); } });
             }
         }).show();

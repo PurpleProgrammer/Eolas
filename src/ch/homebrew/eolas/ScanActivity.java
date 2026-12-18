@@ -71,7 +71,7 @@ public class ScanActivity extends Activity {
             int w = getWidth(), h = getHeight();
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(Util.dp(getContext(), 3));
-            p.setColor(0x9966BB6A);
+            p.setColor(Design.withAlpha(Design.c("accent"), 0xCC));
             float m = w * 0.04f;
             c.drawRoundRect(new RectF(m, m, w - m, h - m), 24, 24, p);
             boolean spread = book != null && currentSpread();
@@ -91,9 +91,9 @@ public class ScanActivity extends Activity {
             c.drawText(count, Util.dp(getContext(), 10), y - 4, p);
             y = Util.dp(getContext(), 60);
             if (banner.length() > 0) {
-                p.setColor(0x881565C0);
+                p.setColor(Design.withAlpha(Design.c("primary"), 0xE0));
                 c.drawRect(0, y - Util.dp(getContext(), 22), w, y + Util.dp(getContext(), 8), p);
-                p.setColor(Color.WHITE);
+                p.setColor(Design.c("primaryText"));
                 c.drawText(banner, Util.dp(getContext(), 10), y, p);
                 y += Util.dp(getContext(), 34);
             }
@@ -101,9 +101,9 @@ public class ScanActivity extends Activity {
                 StringBuilder sb = new StringBuilder();
                 for (String s : warn) { if (sb.length() > 0) sb.append("  ·  "); sb.append(s); }
                 p.setTextSize(Util.dp(getContext(), 12));
-                p.setColor(0x99B71C1C);
+                p.setColor(Design.withAlpha(Design.c("errorBg"), 0xEE));
                 c.drawRect(0, h - Util.dp(getContext(), 24), w, h, p);
-                p.setColor(Color.WHITE);
+                p.setColor(Design.c("error"));
                 c.drawText(sb.toString(), Util.dp(getContext(), 8), h - Util.dp(getContext(), 7), p);
             }
             if (stats.length() > 0) {
@@ -119,6 +119,7 @@ public class ScanActivity extends Activity {
     }
 
     protected void onCreate(Bundle s) {
+        Design.apply(this);
         super.onCreate(s);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("scan", MODE_PRIVATE);
@@ -152,44 +153,45 @@ public class ScanActivity extends Activity {
         panel.setPadding(Util.dp(this, 6), Util.dp(this, 2), Util.dp(this, 6), Util.dp(this, 2));
         panelScroll.addView(panel);
         root.addView(panelScroll, new LinearLayout.LayoutParams(Util.dp(this, 168), -1));
-        panelScroll.setBackgroundColor(0xFF1A1A1A);
+        panelScroll.setBackgroundColor(Design.c("sidebar"));
 
-        btnShutter = Util.button(this, getString(R.string.shutter), 0xFF2E7D32);
+        btnShutter = Util.button(this, getString(R.string.shutter), Design.Kind.PRIMARY);
         btnShutter.setTextSize(18);
-        panel.addView(btnShutter, Util.lp(this, -1, Util.dp(this, 68), 3));
+        panel.addView(btnShutter, Util.lp(this, -1, Util.dp(this, 72), 0));
         btnShutter.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { capture(); } });
         info = new TextView(this);
-        info.setTextColor(0xFFB0BEC5);
+        info.setTextColor(Design.c("textSecondary"));
+        info.setPadding(Util.dp(this, 4), Util.dp(this, 2), Util.dp(this, 4), Util.dp(this, 4));
         info.setTextSize(12);
         panel.addView(info);
-        btnType = Util.button(this, "", 0xFF455A64);
-        panel.addView(btnType, Util.lp(this, -1, -2, 2));
+        btnType = Util.button(this, "", Design.Kind.SECONDARY);
+        panel.addView(btnType, Util.lp(this, -1, -2, 0));
         btnType.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             typeIdx = (typeIdx + 1) % Book.TYPES.length; updateUi();
         } });
-        btnMode = Util.button(this, "", 0xFF455A64);
-        panel.addView(btnMode, Util.lp(this, -1, -2, 2));
+        btnMode = Util.button(this, "", Design.Kind.SECONDARY);
+        panel.addView(btnMode, Util.lp(this, -1, -2, 0));
         btnMode.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             book.spread = !book.spread; book.save(); updateUi(); ov.invalidate();
         } });
-        btnAuto = Util.button(this, "", 0xFF455A64);
-        panel.addView(btnAuto, Util.lp(this, -1, -2, 2));
+        btnAuto = Util.button(this, "", Design.Kind.SECONDARY);
+        panel.addView(btnAuto, Util.lp(this, -1, -2, 0));
         btnAuto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { auto = !auto; stillMs = 0; updateUi(); } });
-        Button pagesBtn = Util.button(this, getString(R.string.btn_view_pages), 0xFF455A64);
-        panel.addView(pagesBtn, Util.lp(this, -1, -2, 2));
+        Button pagesBtn = Util.button(this, getString(R.string.btn_view_pages), Design.Kind.SECONDARY);
+        panel.addView(pagesBtn, Util.lp(this, -1, -2, 0));
         pagesBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showPages(); } });
-        Button del = Util.button(this, getString(R.string.btn_delete_last), 0xFFB71C1C);
-        panel.addView(del, Util.lp(this, -1, -2, 2));
+        Button del = Util.button(this, getString(R.string.btn_delete_last), Design.Kind.DANGER);
+        panel.addView(del, Util.lp(this, -1, -2, 0));
         del.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { deleteLast(); } });
-        Button more = Util.button(this, getString(R.string.btn_more), 0xFF455A64);
-        panel.addView(more, Util.lp(this, -1, -2, 2));
+        Button more = Util.button(this, getString(R.string.btn_more), Design.Kind.SECONDARY);
+        panel.addView(more, Util.lp(this, -1, -2, 0));
         more.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { menu(); } });
-        Button done = Util.button(this, getString(R.string.btn_finish_book), 0xFF6A1B9A);
-        panel.addView(done, Util.lp(this, -1, -2, 2));
+        Button done = Util.button(this, getString(R.string.btn_finish_book), Design.Kind.TONAL);
+        panel.addView(done, Util.lp(this, -1, -2, 0));
         done.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finishBook(); } });
         for (int k = 0; k < panel.getChildCount(); k++) {
             View v = panel.getChildAt(k);
-            if (v instanceof Button && v != btnShutter) { Button bb = (Button) v; bb.setMinHeight(Util.dp(this, 36)); bb.setMinimumHeight(Util.dp(this, 36)); bb.setTextSize(13); bb.setPadding(Util.dp(this, 8), Util.dp(this, 2), Util.dp(this, 8), Util.dp(this, 2)); }
+            if (v instanceof Button && v != btnShutter) { Button bb = (Button) v; bb.setMinHeight(Util.dp(this, 40)); bb.setMinimumHeight(Util.dp(this, 40)); bb.setTextSize(13); int in = Util.dp(this, Design.RING + Design.GAP); bb.setPadding(Util.dp(this, 8) + in, in, Util.dp(this, 8) + in, in); }
         }
         setContentView(root);
         updateUi();
@@ -242,6 +244,7 @@ public class ScanActivity extends Activity {
         btnType.setText(getString(R.string.type_label, Book.labels(this)[typeIdx]));
         btnMode.setText(book.spread ? R.string.mode_spread : R.string.mode_single);
         btnAuto.setText(auto ? R.string.auto_on : R.string.auto_off);
+        Design.style(btnAuto, auto ? Design.Kind.TONAL : Design.Kind.SECONDARY);
         btnShutter.setText(coverNext ? R.string.shutter_cover : R.string.shutter);
         int nb = book.pageCount();
         String c = book.title + " · " + (coverNext ? getString(R.string.cover_word)
