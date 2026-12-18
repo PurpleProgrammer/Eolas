@@ -148,6 +148,8 @@ Zip-Pakete erstellen und an Claude senden?</string>
     <string name="close_btn">Schliessen</string>
     <string name="claude_not_installed">Claude-App nicht gefunden</string>
     <string name="attach_hint">Projekt «E-Books» → Zip aus Downloads/Eolas anhängen → Auftragstext einfügen</string>
+    <string name="batch_title">Claude nimmt höchstens 20 Dateien pro Nachricht. Schicke die Teile in Gruppen, je eine Nachricht:</string>
+    <string name="batch_item">Teile %1$d–%2$d von %3$d</string>
     <string-array name="more_items">
         <item>Buchdaten bearbeiten</item>
         <item>Teilen-Menü (andere App)</item>

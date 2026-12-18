@@ -13,7 +13,7 @@ The app UI is English by default and switches to German automatically when the p
 - A short vibration pulse after each photo is saved
 - Scan the ISBN barcode and fetch title, author, language and cover online (Open Library, Google Books)
 - Several books in progress, free-space display, screen stays on
-- "Book finished" creates zip parts (at most 80 photos or 28 MB each, below the 30 MB upload limit of Claude), saves them to `Downloads/Eolas` and copies the task prompt to the clipboard. A dialog explains how to attach them in the Claude project "E-Books" (one thread per book); "Open Claude" and "Share directly" are offered there
+- "Book finished" creates zip parts (at most 80 photos or 28 MB each, below the 30 MB upload limit of Claude; photos are packed as copies with at most 3600 px on the long side and JPEG quality 85, the originals stay untouched; more than 20 parts are shared in batches of 20), saves them to `Downloads/Eolas` and copies the task prompt to the clipboard. A dialog explains how to attach them in the Claude project "E-Books" (one thread per book); "Open Claude" and "Share directly" are offered there
 - Before packing, the app warns about anything forgotten (cover, title, author, too few photos)
 - Photos are only deleted after explicit confirmation
 - **Update function:** Eolas checks the latest GitHub release at start (at most every 12 hours) and on demand ("Check for updates"), downloads the APK and starts the installation.
