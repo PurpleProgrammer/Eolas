@@ -12,7 +12,7 @@ class Exporter {
 
     static String zipNameFmt = "%1$s - Part %2$d of %3$d.zip";
     static final int MAX_PAGES = 80;
-    static final long MAX_BYTES = 180L * 1024 * 1024;
+    static final long MAX_BYTES = 28L * 1000 * 1000; // Claude upload limit is 30 MB per file
 
     static List<File> run(Book b, Progress pr) throws Exception {
         File out = b.exportDir();
