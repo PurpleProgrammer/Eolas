@@ -55,7 +55,9 @@ public class ScanActivity extends Activity {
     FrameLayout left;
     Overlay ov;
     TextView info;
-    Button btnType, btnMode, btnAuto, btnShutter;
+    Button btnType, btnMode, btnAuto, btnShutter, btnVoice;
+    Voice voice;
+    boolean voiceOn;
     LinearLayout thumbs;
     final Map<String, Bitmap> thumbCache = new HashMap<String, Bitmap>();
 
@@ -177,6 +179,11 @@ public class ScanActivity extends Activity {
         btnAuto = Util.button(this, "", Design.Kind.SECONDARY);
         panel.addView(btnAuto, Util.lp(this, -1, -2, 0));
         btnAuto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { auto = !auto; stillMs = 0; updateUi(); } });
+        btnVoice = Util.button(this, "", Design.Kind.SECONDARY);
+        panel.addView(btnVoice, Util.lp(this, -1, -2, 0));
+        btnVoice.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { toggleVoice(); } });
+        voice = new Voice(this, new Runnable() { public void run() { capture(); } });
+        voiceOn = prefs.getBoolean("voice", false);
         Button pagesBtn = Util.button(this, getString(R.string.btn_view_pages), Design.Kind.SECONDARY);
         panel.addView(pagesBtn, Util.lp(this, -1, -2, 0));
         pagesBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showPages(); } });
@@ -245,6 +252,8 @@ public class ScanActivity extends Activity {
         btnMode.setText(book.spread ? R.string.mode_spread : R.string.mode_single);
         btnAuto.setText(auto ? R.string.auto_on : R.string.auto_off);
         Design.style(btnAuto, auto ? Design.Kind.TONAL : Design.Kind.SECONDARY);
+        btnVoice.setText(voiceOn ? R.string.voice_on : R.string.voice_off);
+        Design.style(btnVoice, voiceOn ? Design.Kind.TONAL : Design.Kind.SECONDARY);
         btnShutter.setText(coverNext ? R.string.shutter_cover : R.string.shutter);
         int nb = book.pageCount();
         String c = book.title + " · " + (coverNext ? getString(R.string.cover_word)
@@ -411,16 +420,38 @@ public class ScanActivity extends Activity {
         bg = new Handler(bgThread.getLooper());
         if (tv.isAvailable()) openCamera();
         ui.postDelayed(tick, 400);
+        if (voiceOn && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.start();
+    }
+
+    void toggleVoice() {
+        if (!voiceOn) {
+            if (!Voice.available(this)) { Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_LONG).show(); return; }
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2);
+                return;
+            }
+            voiceOn = true;
+            voice.start();
+            Toast.makeText(this, R.string.voice_hint, Toast.LENGTH_LONG).show();
+        } else { voiceOn = false; voice.stop(); }
+        prefs.edit().putBoolean("voice", voiceOn).apply();
+        updateUi();
     }
 
     protected void onPause() {
         ui.removeCallbacks(tick);
+        if (voice != null) voice.stop();
         closeCamera();
         if (bgThread != null) { bgThread.quitSafely(); bgThread = null; }
         super.onPause();
     }
 
     public void onRequestPermissionsResult(int rc, String[] p, int[] r) {
+        if (rc == 2) {
+            if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) toggleVoice();
+            else Toast.makeText(this, R.string.voice_denied, Toast.LENGTH_LONG).show();
+            return;
+        }
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) { if (tv.isAvailable()) openCamera(); }
         else { Toast.makeText(this, R.string.camera_denied, Toast.LENGTH_LONG).show(); finish(); }
     }

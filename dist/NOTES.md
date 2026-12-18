@@ -1,7 +1,5 @@
-Eolas 1.0 – first complete version
+Changes:
 
-- Scan books page by page with the phone camera (double or single pages, page types, ISBN lookup, cover)
-- "Send to PC": original photos go over Wi-Fi to the Eolas receiver on the PC, one folder per book; the short request text goes to the Claude project "E-Books"
-- "Share menu": shrunken zip parts for uploading directly to Claude
-- Redesign with Celtic Editorial and Digital Scriptorium themes, light and dark, settings via the gear button
-- English and German, update function built in
+- Voice command: in the scan screen tap "Voice: off" to switch it on, then say "Go", "Los" or "Klick" to take a picture. The guide is in the settings (gear) under "Voice command: how it works"
+- While voice is on, the media sound is muted so the microphone does not beep
+- "PC not found" now explains that the Eolas receiver closes itself after each book and must be started again
