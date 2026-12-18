@@ -1,11 +1,10 @@
 name: Release
-# Runs when a tag "apk-v<version>" is pushed. That tag points to a commit outside every branch that holds
-# dist/eolas-<version>.apk and dist/NOTES.md (made by tools/release.sh). The workflow creates release v<version>
-# on the main commit given in dist/NOTES.md's sibling file dist/TARGET, attaches the APK and removes the helper tag.
-# No branch is involved, so GitHub shows no "Compare & pull request" hint. Runtime about 10 seconds.
+# Läuft nur, wenn auf dem Zweig "pakete" eine neue APK unter dist/ landet. Legt das Release v<Version> an,
+# von dem sich Eolas selbst aktualisiert. Kein Artifact-Upload, Laufzeit ca. 10 Sekunden.
 on:
   push:
-    tags: ['apk-v*']
+    branches: [pakete]
+    paths: ['dist/*.apk']
 concurrency:
   group: release
   cancel-in-progress: false
@@ -19,13 +18,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Create release
+      - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK=$(ls dist/eolas-*.apk | head -n 1)
           VER=$(basename "$APK" .apk | sed 's/^eolas-//')
-          TARGET=$(cat dist/TARGET)
+          NOTES=dist/NOTES.md
+          [ -f "$NOTES" ] || echo "Eolas $VER" > "$NOTES"
           gh release delete "v$VER" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "v$VER" "$APK#eolas-$VER.apk" --title "Eolas $VER" --notes-file dist/NOTES.md --target "$TARGET"
-          git push origin ":refs/tags/$GITHUB_REF_NAME"
+          gh release create "v$VER" "$APK#eolas-$VER.apk" --title "Eolas $VER" --notes-file "$NOTES" --target "$GITHUB_SHA"
