@@ -49,4 +49,4 @@ EOLAS-EMPFÄNGER (Scans per WLAN vom Handy auf diesen PC schicken)
 3. In Eolas "An PC senden" drücken und den Code einmal eingeben.
 Der Empfänger schliesst sich selbst, sobald ein Buch vollständig angekommen ist; für das nächste Buch neu starten.
 (Mit --stay beim Aufruf der bat-Datei läuft er weiter.)
-Autostart: Win+R, shell:startup eingeben, dort eine Verknüpfung zur bat-Datei ablegen.
+Den Empfänger vor jedem Buch von Hand starten (Eolas erinnert daran).

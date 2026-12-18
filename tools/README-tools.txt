@@ -51,4 +51,4 @@ EOLAS RECEIVER (send scans from the phone to this PC over Wi-Fi)
 3. In Eolas press "Send to PC" and enter the code once.
 The receiver closes itself once a book has arrived completely; start it again for the next book.
 (Add --stay to the bat call to keep it running.)
-Autostart: press Win+R, type shell:startup, put a shortcut to the bat file there.
+Start the receiver by hand before each book (Eolas reminds you).

@@ -148,9 +148,12 @@ Create zip packages and send them to the PC?</string>
     <string name="close_btn">Close</string>
     <string name="batch_title">Claude takes at most 20 files per message. Send the parts in batches, one message each:</string>
     <string name="batch_item">Parts %1$d–%2$d of %3$d</string>
+    <string name="pc_start_title">Start the receiver on the PC</string>
+    <string name="pc_start_msg">Before sending, double-click “Eolas-receiver.bat” on the PC (folder _eolas in your books folder, e.g. D:\\Claude\\E-Books\\_eolas).\n\nThe receiver closes itself once the book has arrived.</string>
+    <string name="pc_start_go">Started, send</string>
     <string name="pc_sending">Sending to PC</string>
     <string name="pc_searching">Looking for the PC …</string>
-    <string name="pc_not_found">PC not found. Start the Eolas receiver on the PC (Eolas-receiver.bat, it closes itself after each book) and check that both are on the same Wi-Fi.</string>
+    <string name="pc_not_found">PC not found. Start the Eolas receiver on the PC (Eolas-receiver.bat, then check that both are on the same Wi-Fi.</string>
     <string name="pc_failed_title">Sending to PC failed</string>
     <string name="pc_failed_msg">%1$s</string>
     <string name="pc_retry">Try again</string>
